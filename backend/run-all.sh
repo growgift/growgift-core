@@ -1,19 +1,43 @@
 #!/bin/bash
-export GG_CODE_PEPPER=dev-pepper-change-me
-export STRIPE_WEBHOOK_SECRET=whsec_dev
-export ASPNETCORE_ENVIRONMENT=Development
+# Starts every GrowGift service locally.
+# Build ONCE first, then start the services with --no-build. Starting them all with a plain
+# `dotnet run` makes eight builds race for the same shared project files (deps.json "being
+# used by another process").
+cd "$(dirname "$0")" || exit 1
+
+if [ -f ./env.local.sh ]; then
+  source ./env.local.sh
+else
+  echo "No backend/env.local.sh found; using throwaway dev defaults (see the setup guide, section 5.2)."
+  export GG_CODE_PEPPER=${GG_CODE_PEPPER:-dev-pepper-change-me}
+  export STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-whsec_dev}
+fi
+export ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
 
 mkdir -p logs
 
-dotnet run --project src/Services/Identity/GrowGift.Identity       --urls http://localhost:5001 > logs/identity.log    2>&1 &
-dotnet run --project src/Services/Catalog/GrowGift.Catalog         --urls http://localhost:5002 > logs/catalog.log     2>&1 &
-dotnet run --project src/Services/Gifting/GrowGift.Gifting         --urls http://localhost:5003 > logs/gifting.log     2>&1 &
-dotnet run --project src/Services/Brokerage/GrowGift.Brokerage     --urls http://localhost:5004 > logs/brokerage.log   2>&1 &
-dotnet run --project src/Services/Family/GrowGift.Family           --urls http://localhost:5005 > logs/family.log      2>&1 &
-dotnet run --project src/Services/Fulfillment/GrowGift.Fulfillment --urls http://localhost:5006 > logs/fulfillment.log 2>&1 &
-dotnet run --project src/Services/Notifications/GrowGift.Notifications --urls http://localhost:5007 > logs/notifications.log 2>&1 &
-dotnet run --project src/Gateway/GrowGift.Gateway                  --urls http://localhost:8080 > logs/gateway.log     2>&1 &
+# Stop anything left over from a previous run so files and ports are free.
+pkill -f "dotnet run" 2>/dev/null
+pkill -f "GrowGift\.(Identity|Catalog|Gifting|Brokerage|Family|Fulfillment|Notifications|Gateway)" 2>/dev/null
+sleep 1
 
-echo "Starting... give it ~20 seconds, then check:"
+echo "Building once..."
+dotnet build GrowGift.sln --nologo -v q || { echo "Build failed. Fix the errors above, then run again."; exit 1; }
+
+run() { # name project port
+  dotnet run --no-build --project "$2" --urls "http://localhost:$3" > "logs/$1.log" 2>&1 &
+}
+run identity      src/Services/Identity/GrowGift.Identity           5001
+run catalog       src/Services/Catalog/GrowGift.Catalog             5002
+run gifting       src/Services/Gifting/GrowGift.Gifting             5003
+run brokerage     src/Services/Brokerage/GrowGift.Brokerage         5004
+run family        src/Services/Family/GrowGift.Family               5005
+run fulfillment   src/Services/Fulfillment/GrowGift.Fulfillment     5006
+run notifications src/Services/Notifications/GrowGift.Notifications 5007
+run gateway       src/Gateway/GrowGift.Gateway                      8080
+
+echo "Started. Give it ~20 seconds, then check:"
 echo "  curl http://localhost:5001/healthz"
+echo "Logs are in backend/logs. Press Ctrl+C to stop all services."
+trap 'pkill -P $$; exit 0' INT TERM
 wait

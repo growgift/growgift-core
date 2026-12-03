@@ -205,25 +205,7 @@ source ./env.local.sh
 dotnet run --project src/Services/Identity/GrowGift.Identity --urls http://localhost:5001
 ```
 
-To run everything, save this as `backend/run-all.sh`, then `chmod +x run-all.sh`:
-
-```bash
-#!/bin/bash
-cd "$(dirname "$0")"
-if [ ! -f ./env.local.sh ]; then echo "Missing backend/env.local.sh (see the setup guide, section 5.2)"; exit 1; fi
-source ./env.local.sh
-mkdir -p logs
-dotnet run --project src/Services/Identity/GrowGift.Identity         --urls http://localhost:5001 > logs/identity.log      2>&1 &
-dotnet run --project src/Services/Catalog/GrowGift.Catalog           --urls http://localhost:5002 > logs/catalog.log       2>&1 &
-dotnet run --project src/Services/Gifting/GrowGift.Gifting           --urls http://localhost:5003 > logs/gifting.log       2>&1 &
-dotnet run --project src/Services/Brokerage/GrowGift.Brokerage       --urls http://localhost:5004 > logs/brokerage.log     2>&1 &
-dotnet run --project src/Services/Family/GrowGift.Family             --urls http://localhost:5005 > logs/family.log        2>&1 &
-dotnet run --project src/Services/Fulfillment/GrowGift.Fulfillment   --urls http://localhost:5006 > logs/fulfillment.log   2>&1 &
-dotnet run --project src/Services/Notifications/GrowGift.Notifications --urls http://localhost:5007 > logs/notifications.log 2>&1 &
-dotnet run --project src/Gateway/GrowGift.Gateway                    --urls http://localhost:8080 > logs/gateway.log       2>&1 &
-echo "Starting; logs in backend/logs/. Ctrl+C stops everything."
-wait
-```
+To run everything use `backend/run-all.sh` (already in the repo; `chmod +x run-all.sh` once). It loads `env.local.sh`, stops leftovers from a previous run, builds the solution **once**, then starts every service with `dotnet run --no-build`. Do not start the services with a plain `dotnet run` in parallel: eight simultaneous builds fight over the same shared files and fail with "deps.json ... being used by another process".
 
 Run it (terminal 1):
 
@@ -288,6 +270,7 @@ docker-compose -p growgift -f infra/docker/docker-compose.yml stop   # keeps dat
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| `MSB4018 ... deps.json ... being used by another process` | Several services building the shared projects at the same time, or a stale `dotnet` process | `pkill -f dotnet`, then `./run-all.sh` (it builds once, then starts with `--no-build`) |
 | A service exits immediately (`exit 1`) | Build error or missing `logs` folder | `dotnet build GrowGift.sln`; `mkdir -p logs`; read the log |
 | `Missing backend/env.local.sh` | Config file not created | Section 5.2 |
 | `(root) Additional property name is not allowed` | Compose v1 with newer file syntax | Fixed in the repo; upgrade to Compose v2 when convenient |
