@@ -190,7 +190,7 @@ function Confirmation() {
           </p>
           <Link
             href="/cart"
-            className="inline-block rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold hover:bg-leaf-deep transition"
+            className="inline-block rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
           >
             Return to cart and try again
           </Link>
@@ -208,7 +208,7 @@ function Confirmation() {
             </p>
             <p className="text-ink/70 max-w-md mx-auto">
               Check your{" "}
-              <Link href="/profile" className="font-semibold text-leaf-deep hover:underline">
+              <Link href="/profile" className="font-semibold text-bronze hover:underline">
                 profile page
               </Link>{" "}
               in a few minutes. If it still shows as awaiting payment after that, or you&apos;re unsure whether you
@@ -220,7 +220,7 @@ function Confirmation() {
             <p className="text-ink/70 max-w-md mx-auto">
               Payment is confirmed, but generating {stillPending.length > 1 ? "some codes" : "the code"} is taking
               longer than usual. {stillPending.length > 1 ? "They" : "It"}&apos;ll appear on your{" "}
-              <Link href="/profile" className="font-semibold text-leaf-deep hover:underline">
+              <Link href="/profile" className="font-semibold text-bronze hover:underline">
                 profile page
               </Link>{" "}
               as soon as ready — no need to keep waiting here.
@@ -244,19 +244,19 @@ function Confirmation() {
       <div className="flex flex-wrap justify-center gap-4">
         <Link
           href="/profile"
-          className="rounded-full bg-leaf text-white px-6 py-3 font-semibold hover:bg-leaf-deep transition"
+          className="rounded-full bg-brand text-white px-6 py-3 font-semibold hover:bg-brand-deep transition"
         >
           View in My Profile
         </Link>
         <Link
           href="/gift/new"
-          className="rounded-full border-[1.5px] border-ink px-6 py-3 font-semibold hover:bg-mint transition"
+          className="rounded-full border-[1.5px] border-ink px-6 py-3 font-semibold hover:bg-sand-soft transition"
         >
           Send another gift
         </Link>
         <Link
           href="/"
-          className="rounded-full border-[1.5px] border-ink px-6 py-3 font-semibold hover:bg-mint transition"
+          className="rounded-full border-[1.5px] border-ink px-6 py-3 font-semibold hover:bg-sand-soft transition"
         >
           Back home
         </Link>

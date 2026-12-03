@@ -18,7 +18,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       >
         <div className="flex items-center justify-between">
           <h3 className="font-display text-2xl">{title}</h3>
-          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none hover:text-leaf-deep">
+          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none hover:text-bronze">
             ×
           </button>
         </div>
@@ -57,7 +57,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
   if (createdCode) {
     return (
       <Modal title={`${name}'s login is ready`} onClose={onClose}>
-        <div className="rounded-xl bg-mint p-5 text-center space-y-2">
+        <div className="rounded-xl bg-sand-soft p-5 text-center space-y-2">
           <p className="text-xs font-bold uppercase tracking-wide text-ink/60">Login code</p>
           <p className="font-mono text-3xl tracking-widest">{createdCode}</p>
         </div>
@@ -67,7 +67,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
         </p>
         <button
           onClick={onClose}
-          className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep transition"
+          className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep transition"
         >
           Got it
         </button>
@@ -83,7 +83,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={60}
-          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           placeholder="Maya"
         />
       </label>
@@ -94,7 +94,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
           value={dob}
           onChange={(e) => setDob(e.target.value)}
           max={new Date().toISOString().slice(0, 10)}
-          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
         />
       </label>
       <label className="block">
@@ -104,7 +104,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
           maxLength={6}
-          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 font-mono tracking-widest focus:border-leaf outline-none"
+          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 font-mono tracking-widest focus:border-brand outline-none"
           placeholder="1234"
         />
         <span className="text-xs text-ink/50">They&apos;ll use this with a login code (shown next) to sign in — read-only, no email needed.</span>
@@ -113,7 +113,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
       <button
         onClick={submit}
         disabled={!name || !dob || pin.length < 4 || busy}
-        className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition"
+        className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition"
       >
         {busy ? "Adding…" : "Open their three jars"}
       </button>

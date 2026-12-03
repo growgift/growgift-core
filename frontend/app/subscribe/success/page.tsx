@@ -49,7 +49,7 @@ export default function SubscribeSuccessPage() {
           <span className="text-6xl">🎉</span>
           <h1 className="font-display text-5xl font-semibold">You&apos;re subscribed!</h1>
           <p className="text-ink/70">{d?.detail}</p>
-          <Link href="/profile" className="inline-block rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition">
+          <Link href="/profile" className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition">
             Continue
           </Link>
         </>
@@ -57,7 +57,7 @@ export default function SubscribeSuccessPage() {
         <>
           <h1 className="font-display text-4xl font-semibold">That card can&apos;t be used</h1>
           <p className="text-ink/70">{d?.detail} Nothing has been charged.</p>
-          <Link href="/subscribe" className="inline-block rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition">
+          <Link href="/subscribe" className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition">
             Try another card
           </Link>
         </>

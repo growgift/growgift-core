@@ -8,9 +8,9 @@ import { Modal, AddChildModal } from "@/components/FamilyModals";
 type ChildRow = Awaited<ReturnType<typeof api.listChildren>>[number];
 
 const jarMeta = [
-  { key: "shortTerm", label: "Short-Term", lock: "1 yr", tint: "bg-mint" },
-  { key: "mediumTerm", label: "Medium-Term", lock: "3 yrs", tint: "bg-ribbon/30" },
-  { key: "longTerm", label: "Long-Term", lock: "10 yrs", tint: "bg-leaf/20" },
+  { key: "shortTerm", label: "Short-Term", lock: "1 yr", tint: "bg-sand-soft" },
+  { key: "mediumTerm", label: "Medium-Term", lock: "3 yrs", tint: "bg-sand/40" },
+  { key: "longTerm", label: "Long-Term", lock: "10 yrs", tint: "bg-brand/10" },
 ] as const;
 
 export default function FamilyDashboard() {
@@ -90,7 +90,7 @@ export default function FamilyDashboard() {
         <button
           onClick={becomeParent}
           disabled={becomingParent}
-          className="rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition"
+          className="rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition"
         >
           {becomingParent ? "Setting up…" : "Get started"}
         </button>
@@ -109,13 +109,13 @@ export default function FamilyDashboard() {
         </div>
         <button
           onClick={() => setShowAddChild(true)}
-          className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-mint transition"
+          className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition"
         >
           + Add a child
         </button>
         <button
           onClick={() => setShowAddPartner(true)}
-          className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-mint transition"
+          className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition"
         >
           + Add a partner
         </button>
@@ -124,7 +124,7 @@ export default function FamilyDashboard() {
       {partners !== null && partners.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {partners.map((p) => (
-            <span key={p.id} className="rounded-full bg-mint px-4 py-1.5 text-sm font-semibold">
+            <span key={p.id} className="rounded-full bg-sand-soft px-4 py-1.5 text-sm font-semibold">
               {p.email}
             </span>
           ))}
@@ -142,7 +142,7 @@ export default function FamilyDashboard() {
           <p className="text-ink/60 text-sm">Add your first child to open their three savings jars.</p>
           <button
             onClick={() => setShowAddChild(true)}
-            className="rounded-full bg-leaf text-white px-6 py-2.5 font-semibold hover:bg-leaf-deep transition"
+            className="rounded-full bg-brand text-white px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
           >
             Add a child
           </button>
@@ -168,7 +168,7 @@ export default function FamilyDashboard() {
                     <p className="text-xs text-ink/50 font-mono mt-0.5">Kids&apos; login code: {child.loginCode}</p>
                   )}
                 </div>
-                <p className="font-mono text-xl font-semibold text-leaf-deep">${total.toFixed(2)}</p>
+                <p className="font-mono text-xl font-semibold text-bronze">${total.toFixed(2)}</p>
               </header>
 
               <div className="grid grid-cols-3 divide-x divide-ink/10">
@@ -186,7 +186,7 @@ export default function FamilyDashboard() {
                   <p className="text-xs font-bold uppercase tracking-[0.15em] text-ink/50">Chores</p>
                   <button
                     onClick={() => setAddTaskFor(child)}
-                    className="text-xs font-bold text-leaf-deep hover:underline"
+                    className="text-xs font-bold text-bronze hover:underline"
                   >
                     + Add a chore
                   </button>
@@ -204,7 +204,7 @@ export default function FamilyDashboard() {
                       <span className="font-mono text-sm">${t.reward.toFixed(2)}</span>
                       <button
                         onClick={() => approve(t.id)}
-                        className="rounded-full bg-leaf text-white px-4 py-1.5 text-xs font-bold hover:bg-leaf-deep transition"
+                        className="rounded-full bg-brand text-white px-4 py-1.5 text-xs font-bold hover:bg-brand-deep transition"
                       >
                         Approve
                       </button>
@@ -262,7 +262,7 @@ function AddPartnerModal({ onClose, onDone }: { onClose: () => void; onDone: () 
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           placeholder="partner@example.com"
         />
         <span className="text-xs text-ink/50">
@@ -274,7 +274,7 @@ function AddPartnerModal({ onClose, onDone }: { onClose: () => void; onDone: () 
       <button
         onClick={submit}
         disabled={!email || busy}
-        className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition"
+        className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition"
       >
         {busy ? "Linking…" : "Add to family"}
       </button>
@@ -327,7 +327,7 @@ function AddTaskModal({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={100}
-          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           placeholder="Water the garden"
         />
       </label>
@@ -338,7 +338,7 @@ function AddTaskModal({
             inputMode="decimal"
             value={reward}
             onChange={(e) => setReward(e.target.value.replace(/[^\d.]/g, ""))}
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 font-mono focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 font-mono focus:border-brand outline-none"
           />
         </label>
         <label className="block">
@@ -347,7 +347,7 @@ function AddTaskModal({
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           />
         </label>
       </div>
@@ -356,7 +356,7 @@ function AddTaskModal({
         <select
           value={recurrence}
           onChange={(e) => setRecurrence(e.target.value as typeof recurrence)}
-          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+          className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
         >
           <option value="OneTime">Just once</option>
           <option value="Daily">Daily</option>
@@ -368,7 +368,7 @@ function AddTaskModal({
       <button
         onClick={submit}
         disabled={!title || !Number(reward) || busy}
-        className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition"
+        className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition"
       >
         {busy ? "Creating…" : "Create chore"}
       </button>

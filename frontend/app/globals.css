@@ -3,12 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --ink: #12291f;
-  --canvas: #f6fbf4;
-  --leaf: #2f8f5b;
-  --leaf-deep: #1f6b42;
-  --ribbon: #f2a93b;
-  --mint: #bfe3d2;
+  --ink: #0f1c2e;
+  --canvas: #ffffff;
+  --brand-deep: #243b5c;
+  --sand: #dcc9b8;
+  --sand-soft: #f6f1ec;
+  --bronze: #8f6540;
 }
 
 body {
@@ -17,7 +17,7 @@ body {
 }
 
 ::selection {
-  background: var(--ribbon);
+  background: var(--sand);
   color: var(--ink);
 }
 
@@ -30,12 +30,12 @@ body {
   background: white;
   border: 1.5px solid var(--ink);
   border-radius: 18px;
-  box-shadow: 0 12px 32px -16px rgba(18, 41, 31, 0.35);
+  box-shadow: 0 12px 32px -16px rgba(15, 28, 46, 0.30);
 }
 
 .ticket-perf {
   position: relative;
-  border-top: 2px dashed rgba(18, 41, 31, 0.35);
+  border-top: 2px dashed rgba(15, 28, 46, 0.30);
 }
 
 .ticket-perf::before,
@@ -62,14 +62,25 @@ body {
   border-right-color: transparent;
 }
 
-/* Subtle paper grain for hero surfaces */
+/* Soft sand wash for hero surfaces (the page itself stays white) */
 .grain {
-  background-image: radial-gradient(rgba(18, 41, 31, 0.06) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background: linear-gradient(180deg, #ffffff 0%, var(--sand-soft) 100%);
 }
+
+/* Child area: playful background */
+.kid-bg {
+  background:
+    radial-gradient(circle at 12% 10%, #dceeff 0, transparent 38%),
+    radial-gradient(circle at 90% 18%, #ffe9a8 0, transparent 34%),
+    radial-gradient(circle at 80% 92%, #d5f5e3 0, transparent 36%),
+    #ffffff;
+}
+@keyframes kid-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.kid-bob { animation: kid-bob 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .kid-bob { animation: none; } }
 
 /* Focus visibility (WCAG) */
 :focus-visible {
-  outline: 3px solid var(--ribbon);
+  outline: 3px solid var(--brand-deep);
   outline-offset: 2px;
 }

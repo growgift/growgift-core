@@ -45,9 +45,9 @@ test("ineligible reasons point somewhere useful", () => {
 });
 
 test("Buy / Sell is in the signed-in menu only; children cannot open /trade", () => {
-  assert.ok(navFor("parent").links.some((l) => l.href === "/trade" && l.label === "Buy / Sell"));
-  assert.ok(!navFor(null).links.some((l) => l.href === "/trade"));
-  assert.ok(!navFor("child").links.some((l) => l.href === "/trade"));
+  assert.ok(navFor("parent").menus.some((m) => m.items.some((l) => l.href === "/trade" && l.label === "Buy / Sell")));
+  assert.ok(!JSON.stringify(navFor(null)).includes("/trade"));
+  assert.ok(!JSON.stringify(navFor("child")).includes("/trade"));
   assert.equal(isRouteAllowedForRole("child", "/trade"), false);
 });
 

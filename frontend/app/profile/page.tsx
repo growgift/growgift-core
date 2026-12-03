@@ -181,7 +181,7 @@ export default function ProfilePage() {
             {linkNote.cta ? (
               <>
                 {" "}
-                <Link href={linkNote.cta.href} className="font-semibold text-leaf-deep hover:underline">
+                <Link href={linkNote.cta.href} className="font-semibold text-bronze hover:underline">
                   {linkNote.cta.label}
                 </Link>
                 .
@@ -218,7 +218,7 @@ export default function ProfilePage() {
                 {openOrders!.map((o) => (
                   <div key={o.orderRef} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm">
                     <span className="font-bold">{describeOrder(o)}</span>
-                    <span className="rounded-full bg-ribbon/30 px-2 py-0.5 text-xs font-semibold">Open — waiting to fill</span>
+                    <span className="rounded-full bg-sand/40 px-2 py-0.5 text-xs font-semibold">Open — waiting to fill</span>
                     {o.quantity != null && o.orderType.toLowerCase() === "notional" && (
                       <span className="text-xs text-ink/60">≈ {o.quantity.toFixed(5)} shares{o.expectedPrice ? ` at ~${o.expectedPrice.toFixed(2)}` : ""}</span>
                     )}
@@ -243,7 +243,7 @@ export default function ProfilePage() {
                 <div key={p.giftId} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
                   <span className="font-bold">{p.symbol}</span>
                   <span className="font-mono">{p.currency} {p.amount.toFixed(2)}{p.usdAmount ? ` (US$${p.usdAmount.toFixed(2)})` : ""}</span>
-                  <span className={st.tone === "ok" ? "text-leaf-deep" : st.tone === "bad" ? "text-red-700" : "text-ink/70"}>{st.text}</span>
+                  <span className={st.tone === "ok" ? "text-bronze" : st.tone === "bad" ? "text-red-700" : "text-ink/70"}>{st.text}</span>
                   {(p.orderRef || p.account) && (
                     <span className="w-full text-xs text-ink/50">
                       {p.orderRef ? `ViewTrade order ${p.orderRef}` : "No order reference"}
@@ -282,7 +282,7 @@ export default function ProfilePage() {
         ) : given.length === 0 ? (
           <p className="text-sm text-ink/70">
             No gifts yet —{" "}
-            <Link href="/gift/new" className="font-semibold text-leaf-deep hover:underline">
+            <Link href="/gift/new" className="font-semibold text-bronze hover:underline">
               send your first one
             </Link>
             .
@@ -293,7 +293,7 @@ export default function ProfilePage() {
               const st = describeGiftOrder(o);
               const ship = o.deliveryMethod === "Physical" && st.paid ? shipments[o.id] : undefined;
               const track = safeTrackingUrl(ship?.trackingUrl);
-              const tone = st.tone === "good" ? "text-leaf-deep" : st.tone === "bad" || st.tone === "warn" ? "text-red-700" : "text-ink/70";
+              const tone = st.tone === "good" ? "text-bronze" : st.tone === "bad" || st.tone === "warn" ? "text-red-700" : "text-ink/70";
               const box = boxName(o.boxSku);
               return (
                 <div key={o.id} className="flex flex-col gap-2 px-5 py-4 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -315,7 +315,7 @@ export default function ProfilePage() {
                         {track && (
                           <>
                             {" "}
-                            <a href={track} target="_blank" rel="noopener noreferrer" className="font-semibold text-leaf-deep hover:underline">
+                            <a href={track} target="_blank" rel="noopener noreferrer" className="font-semibold text-bronze hover:underline">
                               Track
                             </a>
                           </>
@@ -325,11 +325,11 @@ export default function ProfilePage() {
                     {st.canShowCode && o.code && (
                       <p className="text-xs">
                         {shownCodes.has(o.id) ? (
-                          <span className="font-mono tracking-wide text-leaf-deep">{o.code}</span>
+                          <span className="font-mono tracking-wide text-bronze">{o.code}</span>
                         ) : (
                           <button
                             type="button"
-                            className="font-semibold text-leaf-deep hover:underline"
+                            className="font-semibold text-bronze hover:underline"
                             onClick={() => setShownCodes((prev) => new Set(prev).add(o.id))}
                           >
                             Show redemption code
@@ -362,7 +362,7 @@ export default function ProfilePage() {
         ) : received.length === 0 ? (
           <p className="text-sm text-ink/70">
             Nothing redeemed yet —{" "}
-            <Link href="/redeem" className="font-semibold text-leaf-deep hover:underline">
+            <Link href="/redeem" className="font-semibold text-bronze hover:underline">
               have a code?
             </Link>
           </p>

@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Ticket } from "@/components/Ticket";
+import { PhotoSlot } from "@/components/PhotoSlot";
 import type { DeliveryMethod } from "@/lib/api";
 import { collections, findCollection } from "@/lib/collections";
 import { addToCart } from "@/lib/cart";
@@ -112,13 +112,13 @@ function GiftBuilder() {
               setMessage("");
               setCustomAmount("");
             }}
-            className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold hover:bg-mint transition"
+            className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold hover:bg-sand-soft transition"
           >
             Add another gift
           </button>
           <button
             onClick={() => router.push("/cart")}
-            className="rounded-full bg-leaf text-white px-6 py-2.5 font-semibold hover:bg-leaf-deep transition"
+            className="rounded-full bg-brand text-white px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
           >
             Go to cart
           </button>
@@ -128,51 +128,55 @@ function GiftBuilder() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-14 grid gap-12 lg:grid-cols-[1fr_420px]">
+    <div className={`mx-auto px-5 py-14 ${step === 0 ? "max-w-4xl" : "max-w-2xl"}`}>
       <div>
-        <ol className="flex gap-2 mb-10 text-xs font-bold uppercase tracking-wider">
-          {stepLabels.map((label, i) => (
-            <li
-              key={label}
-              className={`flex-1 border-t-4 pt-2 ${
-                i <= step ? "border-leaf text-leaf-deep" : "border-ink/15 text-ink/40"
-              }`}
-            >
-              {label}
-            </li>
-          ))}
-        </ol>
+        {step > 0 && (
+          <p className="mb-8 text-sm font-semibold text-ink/60">
+            Step {step + 1} of {stepLabels.length}: {stepLabels[step]}
+          </p>
+        )}
 
         {step === 0 && (
-          <section className="space-y-5">
-            <h1 className="font-display text-4xl font-semibold">How should this gift arrive?</h1>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <button
-                onClick={() => setDeliveryMethod("Physical")}
-                className={`rounded-2xl border-[1.5px] p-6 text-left transition ${
-                  deliveryMethod === "Physical" ? "border-leaf bg-mint/50" : "border-ink/20 bg-white hover:border-ink"
-                }`}
-              >
-                <span className="text-3xl">🎁</span>
-                <p className="font-display text-xl mt-2">Build your own Gift Box</p>
-                <p className="text-sm text-ink/60 mt-1">
-                  A physical box with a share certificate, gift card, and a few fun extras — mailed to your
-                  recipient. A postage fee applies.
-                </p>
-              </button>
-              <button
-                onClick={() => setDeliveryMethod("Email")}
-                className={`rounded-2xl border-[1.5px] p-6 text-left transition ${
-                  deliveryMethod === "Email" ? "border-leaf bg-mint/50" : "border-ink/20 bg-white hover:border-ink"
-                }`}
-              >
-                <span className="text-3xl">📧</span>
-                <p className="font-display text-xl mt-2">Gift your shares via email</p>
-                <p className="text-sm text-ink/60 mt-1">
-                  Nothing to mail — your recipient gets their redemption code straight to their inbox. A small
-                  service fee applies instead of postage.
-                </p>
-              </button>
+          <section className="space-y-8 text-center">
+            <h1 className="font-display text-4xl lg:text-5xl font-semibold">How would you like to gift?</h1>
+            <div className="grid gap-6 sm:grid-cols-2 text-left">
+              {(
+                [
+                  {
+                    method: "Physical" as const,
+                    title: "Physical Gift Box",
+                    desc: "A gift box with a share certificate ticket, goodies and the redemption code, posted to your recipient. A postage fee applies.",
+                    photo: "/gallery/delivery-gift-box.jpg",
+                    alt: "A GrowGift gift box",
+                    label: "Photo: the physical gift box",
+                  },
+                  {
+                    method: "Email" as const,
+                    title: "Digital via email",
+                    desc: "Nothing to post. Their redemption code goes straight to their inbox. A small service fee applies instead of postage.",
+                    photo: "/gallery/delivery-email.jpg",
+                    alt: "A GrowGift digital gift email",
+                    label: "Photo: the digital gift email",
+                  },
+                ]
+              ).map((o) => (
+                <button
+                  key={o.method}
+                  onClick={() => setDeliveryMethod(o.method)}
+                  aria-pressed={deliveryMethod === o.method}
+                  className={`overflow-hidden rounded-3xl border-2 text-left transition ${
+                    deliveryMethod === o.method
+                      ? "border-brand bg-sand-soft shadow-card"
+                      : "border-ink/15 bg-white hover:border-ink"
+                  }`}
+                >
+                  <PhotoSlot src={o.photo} alt={o.alt} label={o.label} className="h-52 w-full" />
+                  <div className="p-6">
+                    <p className="font-display text-3xl">{o.title}</p>
+                    <p className="text-sm text-ink/70 mt-2">{o.desc}</p>
+                  </div>
+                </button>
+              ))}
             </div>
           </section>
         )}
@@ -187,7 +191,7 @@ function GiftBuilder() {
                   onClick={() => setCollectionSlug(col.slug)}
                   className={`rounded-full border-[1.5px] px-4 py-1.5 text-sm font-semibold transition ${
                     col.slug === activeCollection.slug
-                      ? "border-leaf bg-leaf text-white"
+                      ? "border-brand bg-brand text-white"
                       : "border-ink/20 bg-white hover:border-ink"
                   }`}
                 >
@@ -202,11 +206,11 @@ function GiftBuilder() {
                   onClick={() => setSymbol(c.symbol)}
                   className={`rounded-2xl border-[1.5px] p-4 text-left transition ${
                     selected?.symbol === c.symbol
-                      ? "border-leaf bg-mint/50"
+                      ? "border-brand bg-sand-soft"
                       : "border-ink/20 bg-white hover:border-ink"
                   }`}
                 >
-                  <p className="font-mono text-sm font-semibold text-leaf-deep">{c.symbol}</p>
+                  <p className="font-mono text-sm font-semibold text-bronze">{c.symbol}</p>
                   <p className="font-semibold">{c.name}</p>
                   <p className="text-xs text-ink/60 mt-1">{c.blurb}</p>
                 </button>
@@ -231,7 +235,7 @@ function GiftBuilder() {
                   }}
                   className={`rounded-full border-[1.5px] px-6 py-3 font-mono font-semibold transition ${
                     !customAmount && amount === a
-                      ? "border-leaf bg-leaf text-white"
+                      ? "border-brand bg-brand text-white"
                       : "border-ink/20 bg-white hover:border-ink"
                   }`}
                 >
@@ -243,7 +247,7 @@ function GiftBuilder() {
                 placeholder="Custom"
                 value={customAmount}
                 onChange={(e) => setCustomAmount(e.target.value.replace(/[^\d.]/g, ""))}
-                className="w-32 rounded-full border-[1.5px] border-ink/20 px-5 py-3 font-mono bg-white focus:border-leaf"
+                className="w-32 rounded-full border-[1.5px] border-ink/20 px-5 py-3 font-mono bg-white focus:border-brand"
               />
             </div>
             {!amountValid && customAmount && (
@@ -264,7 +268,7 @@ function GiftBuilder() {
                   value={recipientName}
                   onChange={(e) => setRecipientName(e.target.value)}
                   maxLength={60}
-                  className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf"
+                  className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand"
                   placeholder="Maya"
                 />
               </label>
@@ -275,7 +279,7 @@ function GiftBuilder() {
                     type="email"
                     value={recipientEmail}
                     onChange={(e) => setRecipientEmail(e.target.value)}
-                    className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf"
+                    className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand"
                     placeholder="maya@example.com"
                   />
                   <span className="text-xs text-ink/50">
@@ -292,7 +296,7 @@ function GiftBuilder() {
                   onChange={(e) => setMessage(e.target.value)}
                   maxLength={140}
                   rows={2}
-                  className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf"
+                  className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand"
                   placeholder="Happy birthday — you own a piece of Mario now."
                 />
               </label>
@@ -305,7 +309,7 @@ function GiftBuilder() {
                     key={b.sku}
                     onClick={() => setBox(b)}
                     className={`rounded-2xl border-[1.5px] p-4 text-left transition ${
-                      box.sku === b.sku ? "border-leaf bg-mint/50" : "border-ink/20 bg-white hover:border-ink"
+                      box.sku === b.sku ? "border-brand bg-sand-soft" : "border-ink/20 bg-white hover:border-ink"
                     }`}
                   >
                     <p className="font-display text-xl">{b.name}</p>
@@ -340,7 +344,7 @@ function GiftBuilder() {
               disabled={
                 !selected || !recipientName || !amountValid || (deliveryMethod === "Email" && !recipientEmailValid)
               }
-              className="rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+              className="rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
             >
               Add to cart
             </button>
@@ -352,19 +356,20 @@ function GiftBuilder() {
           </section>
         )}
 
-        <div className="flex justify-between mt-10">
-          <button
-            onClick={() => setStep((s) => Math.max(0, s - 1) as Step)}
-            disabled={step === 0}
-            className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold disabled:opacity-30 hover:bg-mint transition"
-          >
-            Back
-          </button>
+        <div className={`flex mt-10 ${step === 0 ? "justify-center" : "justify-between"}`}>
+          {step > 0 && (
+            <button
+              onClick={() => setStep((s) => Math.max(0, s - 1) as Step)}
+              className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold hover:bg-sand-soft transition"
+            >
+              Back
+            </button>
+          )}
           {step < 4 && (
             <button
               onClick={() => setStep((s) => Math.min(4, s + 1) as Step)}
               disabled={!canContinueFromStep[step]}
-              className="rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold disabled:opacity-30 hover:bg-leaf-deep transition"
+              className="rounded-full bg-brand text-white px-8 py-2.5 font-semibold disabled:opacity-30 hover:bg-brand-deep transition"
             >
               Continue
             </button>
@@ -372,16 +377,6 @@ function GiftBuilder() {
         </div>
       </div>
 
-      <aside className="lg:sticky lg:top-24 h-fit">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink/50 mb-3">Live preview</p>
-        <Ticket
-          symbol={selected?.symbol ?? "—"}
-          companyName={selected?.name ?? "Pick a company"}
-          recipientName={recipientName || "Your recipient"}
-          message={message || undefined}
-          code="GG-••••-••••-••••"
-        />
-      </aside>
     </div>
   );
 }

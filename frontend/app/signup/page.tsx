@@ -113,7 +113,7 @@ function Signup() {
           {done.role !== "buyer" && " You'll then add a card to finish signing up — nothing is charged for the first 3 months."}
         </p>
         {done.devLink && (
-          <p className="rounded-xl bg-ribbon/15 border-[1.5px] border-dashed border-ribbon px-4 py-3 text-xs">
+          <p className="rounded-xl bg-sand/40 border-[1.5px] border-dashed border-sand-deep px-4 py-3 text-xs">
             🛠 Dev mode — the verification email couldn&apos;t be sent (is Notifications running with a valid SENDGRID_API_KEY?). Use this link instead:{" "}
             <Link href={done.devLink} className="font-mono font-semibold underline break-all">
               verify now
@@ -122,7 +122,7 @@ function Signup() {
         )}
         <button
           onClick={() => router.push(buildLoginUrl(continueHref))}
-          className="rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition"
+          className="rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"
         >
           Sign in to continue
         </button>
@@ -141,7 +141,7 @@ function Signup() {
         <div className="grid gap-4 sm:grid-cols-2">
           <button
             onClick={() => setStage("buyer-form")}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-leaf hover:bg-mint/30 transition"
+            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
           >
             <span className="text-4xl">🎀</span>
             <p className="font-display text-2xl mt-3">I&apos;m sending a gift</p>
@@ -152,7 +152,7 @@ function Signup() {
           </button>
           <button
             onClick={() => setStage("verify-choose")}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-leaf hover:bg-mint/30 transition"
+            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
           >
             <span className="text-4xl">🎁</span>
             <p className="font-display text-2xl mt-3">I&apos;m receiving a gift, or investing for family</p>
@@ -164,7 +164,7 @@ function Signup() {
         </div>
         <p className="text-center text-sm text-ink/60">
           Already have an account?{" "}
-          <Link href={buildLoginUrl(then)} className="font-semibold text-leaf-deep hover:underline">
+          <Link href={buildLoginUrl(then)} className="font-semibold text-bronze hover:underline">
             Sign in
           </Link>
         </p>
@@ -191,7 +191,7 @@ function Signup() {
               setVerifyPersona("recipient");
               setStage("verify-form");
             }}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-leaf hover:bg-mint/30 transition"
+            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
           >
             <span className="text-4xl">🎁</span>
             <p className="font-display text-2xl mt-3">I received a gift</p>
@@ -204,7 +204,7 @@ function Signup() {
               setVerifyPersona("parent");
               setStage("verify-form");
             }}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-leaf hover:bg-mint/30 transition"
+            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
           >
             <span className="text-4xl">🌳</span>
             <p className="font-display text-2xl mt-3">Family investing</p>
@@ -258,7 +258,7 @@ function Signup() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
             placeholder="you@example.com"
           />
         </label>
@@ -269,7 +269,7 @@ function Signup() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
             placeholder="At least 12 characters"
           />
           {password && !passwordOk && (
@@ -283,7 +283,7 @@ function Signup() {
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             autoComplete="new-password"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           />
           {confirm && !match && <p className="text-xs text-red-700 mt-1">Passwords don&apos;t match.</p>}
         </label>
@@ -296,7 +296,7 @@ function Signup() {
         <button
           onClick={() => submit(isBuyer ? "buyer" : verifyPersona)}
           disabled={!canSubmit}
-          className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+          className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
         >
           {busy
             ? "Creating account…"
@@ -318,7 +318,7 @@ function Signup() {
 
       <p className="text-center text-sm text-ink/60">
         Already have an account?{" "}
-        <Link href={buildLoginUrl(then)} className="font-semibold text-leaf-deep hover:underline">
+        <Link href={buildLoginUrl(then)} className="font-semibold text-bronze hover:underline">
           Sign in
         </Link>
       </p>

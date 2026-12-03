@@ -98,7 +98,7 @@ function Login() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           />
         </label>
         <label className="block">
@@ -108,7 +108,7 @@ function Login() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-leaf outline-none"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           />
         </label>
 
@@ -117,7 +117,7 @@ function Login() {
         <button
           type="submit"
           disabled={!email || !password || busy}
-          className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+          className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -125,7 +125,7 @@ function Login() {
 
       <p className="text-center text-sm text-ink/60">
         New here?{" "}
-        <Link href={buildSignupUrl({ then })} className="font-semibold text-leaf-deep hover:underline">
+        <Link href={buildSignupUrl({ then })} className="font-semibold text-bronze hover:underline">
           Create an account
         </Link>
       </p>

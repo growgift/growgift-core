@@ -439,7 +439,7 @@ function Onboarding() {
         <p className="text-ink/70">{verificationMessage(result.backgroundCheck, result.status === "Approved").body}</p>
         <button
           onClick={() => router.push(then)}
-          className="rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition"
+          className="rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"
         >
           Continue
         </button>
@@ -449,12 +449,12 @@ function Onboarding() {
 
   const isReview = step === steps.length;
   const inputCls =
-    "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 text-sm focus:border-leaf outline-none";
+    "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 text-sm focus:border-brand outline-none";
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-14 space-y-8">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.15em] text-leaf-deep mb-2">
+        <p className="text-xs font-bold uppercase tracking-[0.15em] text-bronze mb-2">
           Brokerage application · step {Math.min(step + 1, steps.length + 1)} of {steps.length + 1}
         </p>
         <h1 className="font-display text-4xl font-semibold">
@@ -468,7 +468,7 @@ function Onboarding() {
           {error === emailTakenMessage && (
             <button
               onClick={signOutForDifferentEmail}
-              className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-mint transition"
+              className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition"
             >
               Sign out and use a different email
             </button>
@@ -492,7 +492,7 @@ function Onboarding() {
                         key={opt}
                         onClick={() => toggleMulti(f.id, opt)}
                         className={`rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold transition ${
-                          checked ? "border-leaf bg-leaf text-white" : "border-ink/20 bg-white hover:border-ink"
+                          checked ? "border-brand bg-brand text-white" : "border-ink/20 bg-white hover:border-ink"
                         }`}
                       >
                         {checked ? "✓ " : ""}
@@ -512,7 +512,7 @@ function Onboarding() {
                       onClick={() => set(f.id, opt)}
                       className={`rounded-full border-[1.5px] px-4 py-2 text-sm font-semibold transition ${
                         answers[f.id] === opt
-                          ? "border-leaf bg-leaf text-white"
+                          ? "border-brand bg-brand text-white"
                           : "border-ink/20 bg-white hover:border-ink"
                       }`}
                     >
@@ -572,7 +572,7 @@ function Onboarding() {
               <div key={f.id} className="flex items-center justify-between gap-3">
                 <span className="text-sm">{f.label}</span>
                 {uploaded.has(f.id) ? (
-                  <span className="text-xs font-bold text-leaf-deep">✓ Uploaded</span>
+                  <span className="text-xs font-bold text-bronze">✓ Uploaded</span>
                 ) : (
                   <input
                     type="file"
@@ -618,7 +618,7 @@ function Onboarding() {
         <button
           onClick={() => setStep((s) => Math.max(0, s - 1))}
           disabled={step === 0 || busy}
-          className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold disabled:opacity-30 hover:bg-mint transition"
+          className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold disabled:opacity-30 hover:bg-sand-soft transition"
         >
           Back
         </button>
@@ -626,7 +626,7 @@ function Onboarding() {
           <button
             onClick={submit}
             disabled={busy || fileSteps.some((f) => !uploaded.has(f.id)) || agreements.some((a) => !agreed.has(a.id))}
-            className="rounded-full bg-leaf text-white px-8 py-2.5 font-semibold disabled:opacity-40 hover:bg-leaf-deep transition"
+            className="rounded-full bg-brand text-white px-8 py-2.5 font-semibold disabled:opacity-40 hover:bg-brand-deep transition"
           >
             {busy ? "Submitting…" : "Submit application"}
           </button>
@@ -634,7 +634,7 @@ function Onboarding() {
           <button
             onClick={saveStep}
             disabled={busy}
-            className="rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold disabled:opacity-40 hover:bg-leaf-deep transition"
+            className="rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold disabled:opacity-40 hover:bg-brand-deep transition"
           >
             {busy ? "Saving…" : "Continue"}
           </button>

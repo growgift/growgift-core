@@ -39,7 +39,7 @@ function Subscribe() {
       </h1>
 
       {canceled && (
-        <p className="rounded-xl bg-ribbon/15 border-[1.5px] border-ribbon px-4 py-3 text-sm">
+        <p className="rounded-xl bg-sand/40 border-[1.5px] border-sand-deep px-4 py-3 text-sm">
           Checkout was cancelled — nothing was charged. You can start again whenever you&apos;re ready.
         </p>
       )}
@@ -62,7 +62,7 @@ function Subscribe() {
 
       {(!view || canSkipSubscribe(view)) && (
         <p className="text-sm">
-          <Link href={then} className="underline text-ink/70 hover:text-leaf-deep">
+          <Link href={then} className="underline text-ink/70 hover:text-bronze">
             Not now — continue
           </Link>
         </p>

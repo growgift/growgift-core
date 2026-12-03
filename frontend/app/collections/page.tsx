@@ -20,7 +20,7 @@ export default function Collections() {
             className="group rounded-2xl border-[1.5px] border-ink bg-white p-6 shadow-card hover:-translate-y-1 hover:shadow-lift transition-all"
           >
             <span className="text-4xl">{c.emoji}</span>
-            <h2 className="font-display text-2xl mt-4 mb-1 group-hover:text-leaf-deep">
+            <h2 className="font-display text-2xl mt-4 mb-1 group-hover:text-bronze">
               {c.name}
             </h2>
             <p className="text-sm text-ink/70 mb-4">{c.tagline}</p>
@@ -28,7 +28,7 @@ export default function Collections() {
               {c.companies.map((co) => (
                 <span
                   key={co.symbol}
-                  className="rounded-full bg-mint px-3 py-1 text-xs font-mono font-semibold"
+                  className="rounded-full bg-sand-soft px-3 py-1 text-xs font-mono font-semibold"
                 >
                   {co.symbol}
                 </span>

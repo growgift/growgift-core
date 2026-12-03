@@ -128,7 +128,7 @@ function Cart() {
         <h1 className="font-display text-4xl font-semibold">Your cart is empty</h1>
         <Link
           href="/gift/new"
-          className="inline-block rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition"
+          className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"
         >
           Build a gift
         </Link>
@@ -165,7 +165,7 @@ function Cart() {
               {address && !editingAddress && (
                 <button
                   onClick={() => setEditingAddress(true)}
-                  className="text-xs font-bold text-leaf-deep hover:underline"
+                  className="text-xs font-bold text-bronze hover:underline"
                 >
                   Change
                 </button>
@@ -190,7 +190,7 @@ function Cart() {
                   <button
                     onClick={saveAddress}
                     disabled={!isAddressComplete(addressDraft)}
-                    className="rounded-full bg-ink text-canvas px-5 py-2 text-sm font-semibold disabled:opacity-40 hover:bg-leaf-deep transition"
+                    className="rounded-full bg-ink text-canvas px-5 py-2 text-sm font-semibold disabled:opacity-40 hover:bg-brand-deep transition"
                   >
                     Save address
                   </button>
@@ -200,7 +200,7 @@ function Cart() {
                         setAddressDraft(address);
                         setEditingAddress(false);
                       }}
-                      className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-mint transition"
+                      className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition"
                     >
                       Cancel
                     </button>
@@ -220,13 +220,13 @@ function Cart() {
             <div className="flex gap-3">
               <Link
                 href="/login?then=/cart"
-                className="rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold hover:bg-leaf-deep transition"
+                className="rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
               >
                 Sign in
               </Link>
               <Link
                 href="/signup?persona=buyer&then=/cart"
-                className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold hover:bg-mint transition"
+                className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold hover:bg-sand-soft transition"
               >
                 Create an account
               </Link>
@@ -240,7 +240,7 @@ function Cart() {
               selectedItems.length === 0 ||
               (needsAddress && (!address || editingAddress))
             }
-            className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+            className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
           >
             {busy ? "Taking you to secure payment…" : `Pay securely with Stripe — $${total.toFixed(2)}`}
           </button>

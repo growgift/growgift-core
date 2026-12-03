@@ -1,11 +1,17 @@
 // Which menu a given session sees, and which routes a child may open.
 // Pure data/logic (no React) so it is unit-tested directly and shared by the
 // desktop and mobile menus — one place for labels, no duplicated strings.
+//
+// The top bar has four entries (website review, comment 1):
+//   Gift a share · Redeem a gift · About ▾ · Login ▾ (My account ▾ when signed in)
 
 export type NavLink = { href: string; label: string };
+export type NavMenu = { label: string; items: NavLink[] };
 
 export const CHILD_MENU_LABEL = "My Portfolio";
 export const CHILD_LOGIN_LABEL = "Child login";
+export const GIVE_LABEL = "Gift a share";
+export const REDEEM_LABEL = "Redeem a gift";
 
 // A child's login may only ever see their own portfolio area. Anything else
 // is redirected to /kid client-side; the backend independently rejects the
@@ -17,48 +23,70 @@ export function isRouteAllowedForRole(role: string | null, pathname: string): bo
   return CHILD_ALLOWED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
+export const ABOUT_MENU: NavMenu = {
+  label: "About",
+  items: [
+    { href: "/about", label: "Our story" },
+    { href: "/how-it-works", label: "How it works" },
+    { href: "/faq", label: "FAQ" },
+    { href: "/terms", label: "Terms & conditions" },
+  ],
+};
+
 export type NavModel = {
+  /** The highlighted call-to-action button, if any. */
+  giveCta: NavLink | null;
+  /** Plain links shown in the bar. */
   links: NavLink[];
+  /** Drop-down menus shown in the bar, in order. */
+  menus: NavMenu[];
+  /** Child sessions show a single link and Sign out only. */
   signedIn: boolean;
-  showCart: boolean;
-  showGiveCta: boolean;
 };
 
 export function navFor(role: string | null): NavModel {
   if (role === "child") {
     return {
+      giveCta: null,
       links: [{ href: "/kid", label: CHILD_MENU_LABEL }],
+      menus: [],
       signedIn: true,
-      showCart: false,
-      showGiveCta: false,
     };
   }
-  const common: NavLink[] = [
-    { href: "/collections", label: "Collections" },
-    { href: "/redeem", label: "Redeem a gift" },
-  ];
+  const giveCta: NavLink = { href: "/gift/new", label: GIVE_LABEL };
+  const links: NavLink[] = [{ href: "/redeem", label: REDEEM_LABEL }];
   if (role) {
     return {
-      links: [
-        ...common,
-        { href: "/trade", label: "Buy / Sell" },
-        { href: "/family", label: "My family" },
-        { href: "/profile", label: "My profile" },
+      giveCta,
+      links,
+      menus: [
+        ABOUT_MENU,
+        {
+          label: "My account",
+          items: [
+            { href: "/trade", label: "Buy / Sell" },
+            { href: "/family", label: "My family" },
+            { href: "/profile", label: "My profile" },
+          ],
+        },
       ],
       signedIn: true,
-      showCart: true,
-      showGiveCta: true,
     };
   }
   return {
-    links: [
-      ...common,
-      { href: "/kid-login", label: CHILD_LOGIN_LABEL },
-      { href: "/login", label: "Log in" },
-      { href: "/signup", label: "Sign up" },
+    giveCta,
+    links,
+    menus: [
+      ABOUT_MENU,
+      {
+        label: "Login",
+        items: [
+          { href: "/login", label: "Log in" },
+          { href: "/signup", label: "Sign up" },
+          { href: "/kid-login", label: CHILD_LOGIN_LABEL },
+        ],
+      },
     ],
     signedIn: false,
-    showCart: true,
-    showGiveCta: true,
   };
 }

@@ -68,7 +68,7 @@ function Kyc() {
         <h1 className="font-display text-4xl font-semibold">You&apos;re already verified</h1>
         <button
           onClick={() => router.push(then)}
-          className="rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition"
+          className="rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"
         >
           Continue
         </button>
@@ -100,13 +100,13 @@ function Kyc() {
           <button
             onClick={simulate}
             disabled={busy}
-            className="w-full rounded-full border-[1.5px] border-dashed border-ribbon text-ink py-3 font-semibold hover:bg-ribbon/10 disabled:opacity-40 transition"
+            className="w-full rounded-full border-[1.5px] border-dashed border-sand-deep text-ink py-3 font-semibold hover:bg-sand/20 disabled:opacity-40 transition"
           >
             {busy ? "Verifying…" : "🛠 Simulate verification (dev only)"}
           </button>
         )}
         <p>
-          <a href={then} className="text-sm font-semibold text-leaf-deep hover:underline">
+          <a href={then} className="text-sm font-semibold text-bronze hover:underline">
             Back
           </a>
         </p>
@@ -164,7 +164,7 @@ function Kyc() {
         </p>
         <button
           onClick={() => router.push(`/onboarding?then=${encodeURIComponent(then)}`)}
-          className="w-full rounded-full bg-ink text-canvas py-3 font-semibold hover:bg-leaf-deep transition"
+          className="w-full rounded-full bg-ink text-canvas py-3 font-semibold hover:bg-brand-deep transition"
         >
           Start your brokerage application
         </button>
@@ -173,7 +173,7 @@ function Kyc() {
         <button
           onClick={simulate}
           disabled={busy}
-          className="w-full rounded-full border-[1.5px] border-dashed border-ribbon text-ink py-3 font-semibold hover:bg-ribbon/10 disabled:opacity-40 transition"
+          className="w-full rounded-full border-[1.5px] border-dashed border-sand-deep text-ink py-3 font-semibold hover:bg-sand/20 disabled:opacity-40 transition"
         >
           {busy ? "Verifying…" : "🛠 Simulate verification (dev only)"}
         </button>

@@ -18,10 +18,10 @@ export function Ticket({
     <div className="ticket max-w-md w-full overflow-hidden">
       <div className="p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-leaf-deep">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-bronze">
             One share of the future
           </span>
-          <span className="rounded-full bg-mint px-3 py-1 text-xs font-bold">{symbol}</span>
+          <span className="rounded-full bg-sand-soft px-3 py-1 text-xs font-bold">{symbol}</span>
         </div>
         <h3 className="font-display text-3xl leading-tight">{companyName}</h3>
         <p className="text-sm text-ink/70">

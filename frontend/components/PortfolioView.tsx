@@ -13,7 +13,7 @@ import {
 
 // Colour never carries meaning alone: gains/losses also have a +/- sign, and slices are labelled.
 const SLICE_COLORS = ["#2F8F5B", "#F2A93B", "#12291F", "#7DBFA0", "#C9772A", "#5B8DB8", "#9A6FB0", "#B8B8B8"];
-const TONE: Record<"up" | "down" | "flat", string> = { up: "text-leaf-deep", down: "text-red-700", flat: "text-ink/60" };
+const TONE: Record<"up" | "down" | "flat", string> = { up: "text-bronze", down: "text-red-700", flat: "text-ink/60" };
 
 export function PortfolioView({
   holdings,

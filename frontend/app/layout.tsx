@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Fraunces, Nunito_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Cormorant_Garamond, Nunito_Sans, IBM_Plex_Mono } from "next/font/google";
 import Link from "next/link";
 import { SiteNav } from "@/components/SiteNav";
 import "./globals.css";
 
-const fraunces = Fraunces({
+const display = Cormorant_Garamond({
   subsets: ["latin"],
-  variable: "--font-fraunces",
-  axes: ["opsz", "SOFT", "WONK"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
 });
 const nunito = Nunito_Sans({ subsets: ["latin"], variable: "--font-nunito" });
 const mono = IBM_Plex_Mono({
@@ -26,13 +26,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-AU">
       <body
-        className={`${fraunces.variable} ${nunito.variable} ${mono.variable} font-body antialiased min-h-screen flex flex-col`}
+        className={`${display.variable} ${nunito.variable} ${mono.variable} font-body antialiased min-h-screen flex flex-col`}
       >
-        <header className="border-b-[1.5px] border-ink/15 bg-canvas/90 backdrop-blur sticky top-0 z-40">
+        <header className="border-b border-ink/10 bg-white/95 backdrop-blur sticky top-0 z-40">
           <div className="mx-auto max-w-6xl px-5 h-16 flex items-center justify-between">
             <Link href="/" className="font-display text-2xl font-semibold tracking-tight">
-              Grow<span className="text-leaf">Gift</span>
-              <span className="text-ribbon">.</span>
+              Grow<span className="text-bronze">Gift</span>
+              <span className="text-bronze">.</span>
             </Link>
             <SiteNav />
           </div>
@@ -40,9 +40,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <main className="flex-1">{children}</main>
 
-        <footer className="border-t-[1.5px] border-ink/15 mt-24">
+        <footer className="border-t border-ink/10 mt-24 bg-sand-soft">
           <div className="mx-auto max-w-6xl px-5 py-10 text-sm text-ink/70 space-y-3">
-            <p className="font-display text-lg text-ink">GrowGift</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-horizontal-navy.png" alt="GrowGift" width={140} height={30} className="h-7 w-auto" />
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1 font-semibold text-ink">
+              <Link href="/about" className="hover:text-bronze">Our story</Link>
+              <Link href="/how-it-works" className="hover:text-bronze">How it works</Link>
+              <Link href="/faq" className="hover:text-bronze">FAQ</Link>
+              <Link href="/terms" className="hover:text-bronze">Terms &amp; conditions</Link>
+            </nav>
             <p>
               GrowGift Pty Ltd. Securities are held with our partner broker until redemption.
               Investing involves risk, including loss of principal. Nothing here is financial

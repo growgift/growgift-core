@@ -314,7 +314,7 @@ function RedeemForm() {
                 }}
                 spellCheck={false}
                 autoComplete="off"
-                className="mt-2 w-full text-center font-mono text-2xl font-semibold tracking-[0.15em] bg-transparent border-b-2 border-ink/20 focus:border-leaf py-2 outline-none"
+                className="mt-2 w-full text-center font-mono text-2xl font-semibold tracking-[0.15em] bg-transparent border-b-2 border-ink/20 focus:border-brand py-2 outline-none"
                 placeholder="GG-____-____-____"
                 aria-label="Redemption code"
               />
@@ -327,7 +327,7 @@ function RedeemForm() {
             <button
               onClick={previewCode}
               disabled={!complete || busy}
-              className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+              className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
             >
               {busy ? "Checking…" : "See what's inside"}
             </button>
@@ -374,7 +374,7 @@ function RedeemForm() {
               <button
                 onClick={goToClaim}
                 disabled={busy}
-                className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+                className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
               >
                 {busy ? "Claiming…" : "Claim this gift"}
               </button>
@@ -384,7 +384,7 @@ function RedeemForm() {
                   <Link
                     href={buildSignupUrl({ then: REDEEM_RESUME_PATH, persona: "recipient" })}
                     onClick={() => savePending(code)}
-                    className="font-semibold text-leaf-deep underline underline-offset-2"
+                    className="font-semibold text-bronze underline underline-offset-2"
                   >
                     Create an account
                   </Link>
@@ -411,7 +411,7 @@ function RedeemForm() {
             <button
               onClick={() => proceedToClaim()}
               disabled={busy}
-              className="w-full rounded-xl border-[1.5px] border-ink/15 px-5 py-4 text-left font-semibold hover:bg-mint transition disabled:opacity-40"
+              className="w-full rounded-xl border-[1.5px] border-ink/15 px-5 py-4 text-left font-semibold hover:bg-sand-soft transition disabled:opacity-40"
             >
               Myself
             </button>
@@ -420,7 +420,7 @@ function RedeemForm() {
                 key={c.id}
                 onClick={() => proceedToClaim(c.id)}
                 disabled={busy}
-                className="w-full rounded-xl border-[1.5px] border-ink/15 px-5 py-4 text-left font-semibold hover:bg-mint transition disabled:opacity-40"
+                className="w-full rounded-xl border-[1.5px] border-ink/15 px-5 py-4 text-left font-semibold hover:bg-sand-soft transition disabled:opacity-40"
               >
                 {c.displayName}
               </button>
@@ -439,7 +439,7 @@ function RedeemForm() {
             <button
               onClick={() => setShowAddMember(true)}
               disabled={busy}
-              className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-mint transition disabled:opacity-40"
+              className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition disabled:opacity-40"
             >
               + Add a child to my family tree
             </button>
@@ -489,7 +489,7 @@ function RedeemForm() {
           </p>
           <Link
             href="/profile"
-            className="inline-block rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition-colors"
+            className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition-colors"
           >
             See my profile
           </Link>

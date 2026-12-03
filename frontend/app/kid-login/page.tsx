@@ -16,6 +16,7 @@ export default function KidLoginPage() {
   const [loginCode, setLoginCode] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Already signed in as a child? Go straight to the portfolio instead of
@@ -40,8 +41,8 @@ export default function KidLoginPage() {
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 401
-          ? "That code or PIN didn't match. Ask a parent to check it."
-          : "Something went wrong. Please try again.",
+          ? "Oops! That code or PIN didn't match. Ask a grown-up to check it with you."
+          : "Something went wrong. Let's try again!",
       );
     } finally {
       setBusy(false);
@@ -49,63 +50,83 @@ export default function KidLoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-5 py-20 space-y-8">
-      <div className="text-center space-y-2">
-        <span className="text-6xl">🌱</span>
-        <h1 className="font-display text-5xl font-semibold">Hey there!</h1>
-        <p className="text-ink/70">Enter your login code and PIN to see your jars.</p>
-      </div>
+    <div className="kid-bg min-h-[calc(100vh-4rem)]">
+      <div className="mx-auto max-w-md px-5 py-14 space-y-8">
+        <div className="text-center space-y-3">
+          <span className="kid-bob inline-block text-8xl" aria-hidden="true">
+            🐷
+          </span>
+          <h1 className="font-display text-5xl font-bold">Hi there, money explorer!</h1>
+          <p className="text-lg text-ink/75">Type your secret code and PIN to see your jars.</p>
+        </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-        className="ticket p-8 space-y-4"
-      >
-        <label className="block text-center">
-          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-ink/50">Login code</span>
-          <input
-            autoFocus
-            inputMode="numeric"
-            value={loginCode}
-            onChange={(e) => setLoginCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            spellCheck={false}
-            autoComplete="off"
-            className="mt-2 w-full text-center font-mono text-2xl font-semibold tracking-[0.2em] bg-transparent border-b-2 border-ink/20 focus:border-leaf py-2 outline-none"
-            placeholder="000000"
-          />
-        </label>
-        <label className="block text-center">
-          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-ink/50">PIN</span>
-          <input
-            type="password"
-            inputMode="numeric"
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            autoComplete="off"
-            className="mt-2 w-full text-center font-mono text-2xl font-semibold tracking-[0.3em] bg-transparent border-b-2 border-ink/20 focus:border-leaf py-2 outline-none"
-            placeholder="••••"
-          />
-        </label>
-
-        {error && <p className="text-sm text-center text-red-700">{error}</p>}
-
-        <button
-          type="submit"
-          disabled={!loginCode || !pin || busy}
-          className="w-full rounded-full bg-leaf text-white py-3 font-semibold hover:bg-leaf-deep disabled:opacity-40 transition-colors"
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="rounded-[2rem] border-4 border-kid-blue bg-white p-7 space-y-6 shadow-card"
         >
-          {busy ? "Checking…" : "Let's go"}
-        </button>
-      </form>
+          <label className="block text-center">
+            <span className="text-base font-extrabold text-kid-blue">🔑 Your login code</span>
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={loginCode}
+              onChange={(e) => setLoginCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              spellCheck={false}
+              autoComplete="off"
+              className="mt-2 w-full text-center font-mono text-4xl font-bold tracking-[0.25em] rounded-2xl bg-kid-sky/60 border-2 border-transparent focus:border-kid-blue py-4 outline-none"
+              placeholder="000000"
+              aria-label="Login code"
+            />
+          </label>
+          <label className="block text-center">
+            <span className="text-base font-extrabold text-kid-blue">🔒 Your secret PIN</span>
+            <div className="relative mt-2">
+              <input
+                type={showPin ? "text" : "password"}
+                inputMode="numeric"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                autoComplete="off"
+                className="w-full text-center font-mono text-4xl font-bold tracking-[0.3em] rounded-2xl bg-kid-sun/50 border-2 border-transparent focus:border-kid-blue py-4 outline-none"
+                placeholder="••••"
+                aria-label="PIN"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPin((v) => !v)}
+                aria-label={showPin ? "Hide PIN" : "Show PIN"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-2xl"
+              >
+                {showPin ? "🙈" : "👀"}
+              </button>
+            </div>
+          </label>
 
-      <p className="text-center text-sm text-ink/60">
-        Grown-up?{" "}
-        <Link href="/login" className="font-semibold text-leaf-deep hover:underline">
-          Sign in here instead
-        </Link>
-      </p>
+          {error && (
+            <p role="alert" className="rounded-2xl bg-kid-coral px-4 py-3 text-center font-semibold text-ink">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={!loginCode || !pin || busy}
+            className="w-full rounded-full bg-kid-blue text-white py-4 text-xl font-extrabold hover:brightness-110 disabled:opacity-40 transition shadow-lift"
+          >
+            {busy ? "Checking…" : "Let's go! 🚀"}
+          </button>
+        </form>
+
+        <p className="text-center text-sm text-ink/70">
+          Grown-up?{" "}
+          <Link href="/login" className="font-semibold text-bronze hover:underline">
+            Sign in here instead
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

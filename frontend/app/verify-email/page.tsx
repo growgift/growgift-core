@@ -47,7 +47,7 @@ function VerifyEmail() {
       {state !== "working" && (
         <Link
           href={state === "ok" ? "/login" : "/signup"}
-          className="inline-block rounded-full bg-leaf text-white px-8 py-3 font-semibold hover:bg-leaf-deep transition"
+          className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"
         >
           {state === "ok" ? "Sign in" : "Back to sign up"}
         </Link>

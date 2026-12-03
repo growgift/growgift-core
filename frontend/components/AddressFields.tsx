@@ -35,7 +35,7 @@ export function AddressFields({
 }) {
   const set = (patch: Partial<ShippingAddress>) => onChange({ ...value, ...patch });
   const inputCls =
-    "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-2.5 text-sm focus:border-leaf outline-none";
+    "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-2.5 text-sm focus:border-brand outline-none";
 
   return (
     <div className="space-y-3">

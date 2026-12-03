@@ -5,9 +5,9 @@ import { api, ApiError } from "@/lib/api";
 import { checkoutErrorMessage, describeSubscription, planSummary, type SubscriptionView } from "@/lib/billing";
 
 const TONE: Record<string, string> = {
-  good: "border-leaf/50 bg-leaf/10",
+  good: "border-brand/50 bg-brand/10",
   info: "border-ink/20 bg-white",
-  warn: "border-ribbon bg-ribbon/10",
+  warn: "border-sand-deep bg-sand/40",
   bad: "border-red-300 bg-red-50",
 };
 
@@ -43,7 +43,7 @@ export function SubscriptionCard({ view }: { view: SubscriptionView }) {
         <button
           onClick={() => go(d.action === "manage" ? "manage" : "subscribe")}
           disabled={busy}
-          className="rounded-full bg-leaf text-white px-6 py-2.5 text-sm font-semibold hover:bg-leaf-deep transition disabled:opacity-50"
+          className="rounded-full bg-brand text-white px-6 py-2.5 text-sm font-semibold hover:bg-brand-deep transition disabled:opacity-50"
         >
           {busy ? "Opening…" : d.action === "manage" ? "Manage subscription" : view.trialEligible ? "Start free trial" : "Subscribe"}
         </button>

@@ -95,7 +95,7 @@ export default function TradePage() {
         <div className="rounded-2xl border-[1.5px] border-ink bg-white p-5 text-sm space-y-3">
           <p>{blocked.text}</p>
           {blocked.href && (
-            <Link href={blocked.href} className="font-semibold text-leaf-deep hover:underline">
+            <Link href={blocked.href} className="font-semibold text-bronze hover:underline">
               {blocked.cta}
             </Link>
           )}
