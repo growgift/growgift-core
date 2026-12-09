@@ -10,6 +10,7 @@ export type NavMenu = { label: string; items: NavLink[] };
 
 export const CHILD_MENU_LABEL = "My Portfolio";
 export const CHILD_LOGIN_LABEL = "Child login";
+export const ACCOUNT_MENU_LABEL = "My account"; // shown as the person's initials once signed in
 export const GIVE_LABEL = "Gift a share";
 export const REDEEM_LABEL = "Redeem a gift";
 
@@ -62,7 +63,7 @@ export function navFor(role: string | null): NavModel {
       menus: [
         ABOUT_MENU,
         {
-          label: "My account",
+          label: ACCOUNT_MENU_LABEL,
           items: [
             { href: "/trade", label: "Buy / Sell" },
             { href: "/family", label: "My family" },

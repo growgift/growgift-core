@@ -4,6 +4,7 @@ using GrowGift.SharedKernel.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Stripe.Checkout;
 
 namespace GrowGift.Gifting.Application.Commands;
@@ -20,7 +21,7 @@ namespace GrowGift.Gifting.Application.Commands;
 public sealed record CreateMultiOrderCheckoutSessionCommand(IReadOnlyList<Guid> OrderIds, Guid BuyerId)
     : IRequest<Result<string>>;
 
-public sealed class CreateMultiOrderCheckoutSessionHandler(GiftingDbContext db, IConfiguration config)
+public sealed class CreateMultiOrderCheckoutSessionHandler(GiftingDbContext db, IConfiguration config, ILogger<CreateMultiOrderCheckoutSessionHandler> logger)
     : IRequestHandler<CreateMultiOrderCheckoutSessionCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(CreateMultiOrderCheckoutSessionCommand request, CancellationToken ct)
@@ -64,9 +65,14 @@ public sealed class CreateMultiOrderCheckoutSessionHandler(GiftingDbContext db, 
         }
         catch (Stripe.StripeException e)
         {
+            // Never return Stripe's own message to the browser: for a bad API key it
+            // contains a fragment of the key. Log only the error type and code; the
+            // buyer gets a generic message and nothing has been charged.
+            logger.LogWarning("Stripe could not start checkout: type={Type} code={Code} status={Status}",
+                e.StripeError?.Type ?? "unknown", e.StripeError?.Code ?? "unknown", (int)e.HttpStatusCode);
             return Result.Failure<string>(Error.Failure(
                 "stripe.checkout_session_failed",
-                $"Stripe couldn't start checkout: {e.StripeError?.Message ?? e.Message}"));
+                "We couldn't start secure payment just now. Nothing was charged. Please try again in a moment."));
         }
 
         foreach (var order in orders)

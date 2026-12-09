@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { parseSession, type Session } from "@/lib/auth";
-import { isRouteAllowedForRole, navFor, type NavMenu } from "@/lib/navigation";
+import { ACCOUNT_MENU_LABEL, isRouteAllowedForRole, navFor, type NavMenu } from "@/lib/navigation";
+import { initialsFor } from "@/lib/initials";
 
 // Top bar: Gift a share · Redeem a gift · About ▾ · Login ▾ (My account ▾ when signed in).
 export function SiteNav() {
@@ -15,6 +16,7 @@ export function SiteNav() {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false); // mobile menu
   const [openMenu, setOpenMenu] = useState<string | null>(null); // desktop drop-down
+  const [initials, setInitials] = useState<string | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => setSession(parseSession()), []);
@@ -65,6 +67,22 @@ export function SiteNav() {
     if (!isRouteAllowedForRole(role, pathname)) router.replace("/kid");
   }, [role, pathname, router]);
 
+  // Initials for the account button: the delivery-address name if there is one, otherwise the email.
+  useEffect(() => {
+    if (!session || session.role === "child") {
+      setInitials(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .me()
+      .then((me) => !cancelled && setInitials(initialsFor(me.shippingAddress?.fullName, me.email)))
+      .catch(() => !cancelled && setInitials("ME"));
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
   function signOut() {
     api.logout();
     setSession(null);
@@ -77,28 +95,32 @@ export function SiteNav() {
 
   const nav = navFor(role);
   const linkCls = "hover:text-bronze transition-colors";
-  const signOutItem = (
-    <button onClick={signOut} className="w-full text-left px-4 py-2 hover:bg-sand-soft font-semibold">
-      Sign out
-    </button>
-  );
 
   // Called as a plain function (not a component) so it is not remounted on every render.
   const renderDropDown = (menu: NavMenu) => {
     const isOpen = openMenu === menu.label;
-    const withSignOut = nav.signedIn && menu.label === "My account";
+    const isAccount = menu.label === ACCOUNT_MENU_LABEL;
     return (
       <div className="relative">
         <button
           onClick={() => setOpenMenu(isOpen ? null : menu.label)}
           aria-expanded={isOpen}
           aria-haspopup="menu"
-          className={`${linkCls} inline-flex items-center gap-1`}
+          aria-label={isAccount ? "My account" : undefined}
+          className={isAccount ? "" : `${linkCls} inline-flex items-center gap-1`}
         >
-          {menu.label}
-          <span aria-hidden="true" className={`text-[10px] transition-transform ${isOpen ? "rotate-180" : ""}`}>
-            ▼
-          </span>
+          {isAccount ? (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white text-xs font-bold tracking-wide hover:bg-brand-deep transition-colors">
+              {initials ?? "…"}
+            </span>
+          ) : (
+            <>
+              {menu.label}
+              <span aria-hidden="true" className={`text-[10px] transition-transform ${isOpen ? "rotate-180" : ""}`}>
+                ▼
+              </span>
+            </>
+          )}
         </button>
         {isOpen && (
           <div
@@ -110,7 +132,6 @@ export function SiteNav() {
                 {i.label}
               </Link>
             ))}
-            {withSignOut && <div className="border-t border-ink/10 mt-1 pt-1">{signOutItem}</div>}
           </div>
         )}
       </div>
@@ -180,11 +201,6 @@ export function SiteNav() {
               ))}
             </div>
           ))}
-          {nav.signedIn && (
-            <button onClick={signOut} className="text-left border-t border-ink/10 pt-3 font-semibold">
-              Sign out
-            </button>
-          )}
         </nav>
       )}
     </div>

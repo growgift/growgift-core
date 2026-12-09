@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Nunito_Sans, IBM_Plex_Mono } from "next/font/google";
 import Link from "next/link";
-import { SiteNav } from "@/components/SiteNav";
+import { AppHeader } from "@/components/AppHeader";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -28,15 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body
         className={`${display.variable} ${nunito.variable} ${mono.variable} font-body antialiased min-h-screen flex flex-col`}
       >
-        <header className="border-b border-ink/10 bg-white/95 backdrop-blur sticky top-0 z-40">
-          <div className="mx-auto max-w-6xl px-5 h-16 flex items-center justify-between">
-            <Link href="/" className="font-display text-2xl font-semibold tracking-tight">
-              Grow<span className="text-bronze">Gift</span>
-              <span className="text-bronze">.</span>
-            </Link>
-            <SiteNav />
-          </div>
-        </header>
+        <AppHeader />
 
         <main className="flex-1">{children}</main>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api, type BuyerOrderSummary } from "@/lib/api";
 import type { SubscriptionView } from "@/lib/billing";
 import { SubscriptionCard } from "@/components/SubscriptionCard";
@@ -33,6 +34,7 @@ type PortfolioData = {
 
 export default function ProfilePage() {
   const session = useRequireAuth();
+  const router = useRouter();
 
   const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
   const [given, setGiven] = useState<BuyerOrderSummary[] | null>(null);
@@ -142,8 +144,17 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-16 space-y-12">
       {sellTarget && <SellDialog holding={sellTarget} onClose={() => setSellTarget(null)} onChanged={refreshAfterSell} />}
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-display text-5xl font-semibold">My profile</h1>
+        <button
+          onClick={() => {
+            api.logout();
+            router.push("/");
+          }}
+          className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition"
+        >
+          Sign out
+        </button>
       </div>
 
       {subscription?.required && (

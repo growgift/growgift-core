@@ -79,7 +79,7 @@ function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-5 py-20 space-y-8">
+    <div className="mx-auto max-w-md px-5 pt-10 pb-16 space-y-6">
       <div className="text-center space-y-2">
         <h1 className="font-display text-5xl font-semibold">Welcome back</h1>
       </div>
@@ -111,6 +111,11 @@ function Login() {
             className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
           />
         </label>
+        <div className="text-right -mt-2">
+          <Link href="/forgot-password" className="text-sm font-semibold text-bronze hover:underline">
+            Forgot password?
+          </Link>
+        </div>
 
         {error && <p className="text-sm text-red-700">{error}</p>}
 

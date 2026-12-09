@@ -1,4 +1,5 @@
 import { clearPending } from "@/lib/redemption";
+import { scrubSecrets } from "@/lib/secrets";
 import type { OrderResult } from "@/lib/trading";
 
 // Typed client for the GrowGift API gateway.
@@ -119,7 +120,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body?.error?.code ?? "unknown", body?.error?.message ?? res.statusText);
+    throw new ApiError(res.status, body?.error?.code ?? "unknown", scrubSecrets(body?.error?.message ?? res.statusText));
   }
   return res.json() as Promise<T>;
 }
@@ -191,10 +192,12 @@ export const api = {
     deliveryMethod: DeliveryMethod;
     boxSku?: string;
     recipientEmail?: string;
+    /** Reuse the same key when retrying the same order so a retry can never become a second order. */
+    idempotencyKey?: string;
   }) {
     return request<GiftOrder>("/orders", {
       method: "POST",
-      headers: { "Idempotency-Key": crypto.randomUUID() },
+      headers: { "Idempotency-Key": input.idempotencyKey ?? crypto.randomUUID() },
       body: JSON.stringify({
         symbol: input.symbol,
         amount: input.amount,
@@ -385,6 +388,10 @@ export const api = {
     email: string;
     password: string;
     role: "buyer" | "parent" | "recipient";
+    firstName?: string;
+    familyName?: string;
+    phone?: string;
+    dateOfBirth?: string;
     shippingAddress?: ShippingAddress;
   }) {
     return request<{ userId: string; message: string; devVerificationUrl: string | null; emailSent?: boolean }>("/auth/register", {
@@ -395,6 +402,20 @@ export const api = {
 
   me() {
     return request<Me>("/auth/me");
+  },
+
+  /**
+   * Asks for a password-reset email. The server never says whether the address has an account.
+   * Returns "unavailable" while the reset endpoint is not deployed (404/405/501), so the page can say so honestly.
+   */
+  async requestPasswordReset(email: string): Promise<"sent" | "unavailable"> {
+    try {
+      await request<unknown>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) });
+      return "sent";
+    } catch (e) {
+      if (e instanceof ApiError && [404, 405, 501].includes(e.status)) return "unavailable";
+      throw e;
+    }
   },
 
   async updateShippingAddress(address: ShippingAddress) {

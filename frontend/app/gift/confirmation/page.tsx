@@ -1,6 +1,8 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
+import { clearDraft } from "@/lib/giftDraft";
+import { clearAttempt } from "@/lib/orderAttempt";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -138,6 +140,14 @@ function Confirmation() {
 
   const states = Object.entries(orders);
   const readyCodes = states.filter(([, s]) => s.code);
+
+  // Paid and issued: the gift in progress is finished, so the next "Buy a Gift" starts clean.
+  const anyReady = readyCodes.length > 0;
+  useEffect(() => {
+    if (!anyReady) return;
+    clearDraft();
+    clearAttempt(sessionStorage);
+  }, [anyReady]);
   const stillPending = states.filter(([, s]) => !s.code);
   // Genuinely still unconfirmed on our end for at least one order —
   // AwaitingPayment means the webhook that would move it to Paid hasn't
@@ -189,10 +199,10 @@ function Confirmation() {
             haven&apos;t been charged.
           </p>
           <Link
-            href="/cart"
+            href="/checkout"
             className="inline-block rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
           >
-            Return to cart and try again
+            Return to checkout and try again
           </Link>
         </div>
       )}

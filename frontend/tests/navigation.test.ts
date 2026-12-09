@@ -66,7 +66,7 @@ test("signed-in adults get My account (Buy / Sell, My family, My profile) and no
 
 test("a child session may only open /kid and /kid-login", () => {
   for (const ok of ["/kid", "/kid/", "/kid-login"]) assert.equal(isRouteAllowedForRole("child", ok), true, ok);
-  for (const no of ["/family", "/redeem", "/gift/new", "/cart", "/profile", "/collections", "/kyc", "/onboarding", "/kidnap", "/", "/about", "/faq"])
+  for (const no of ["/family", "/redeem", "/gift/new", "/cart", "/checkout", "/profile", "/collections", "/kyc", "/onboarding", "/kidnap", "/", "/about", "/faq"])
     assert.equal(isRouteAllowedForRole("child", no), false, no);
   for (const role of ["parent", "buyer", null]) assert.equal(isRouteAllowedForRole(role, "/family"), true);
 });

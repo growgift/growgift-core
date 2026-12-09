@@ -4,6 +4,7 @@ using GrowGift.SharedKernel.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Stripe.Checkout;
 
 namespace GrowGift.Gifting.Application.Commands;
@@ -18,7 +19,7 @@ namespace GrowGift.Gifting.Application.Commands;
 /// </summary>
 public sealed record CreateCheckoutSessionCommand(Guid OrderId, Guid BuyerId) : IRequest<Result<string>>;
 
-public sealed class CreateCheckoutSessionHandler(GiftingDbContext db, IConfiguration config)
+public sealed class CreateCheckoutSessionHandler(GiftingDbContext db, IConfiguration config, ILogger<CreateCheckoutSessionHandler> logger)
     : IRequestHandler<CreateCheckoutSessionCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(CreateCheckoutSessionCommand request, CancellationToken ct)
@@ -60,13 +61,14 @@ public sealed class CreateCheckoutSessionHandler(GiftingDbContext db, IConfigura
         }
         catch (Stripe.StripeException e)
         {
-            // Surface Stripe's own message (e.g. "Invalid API Key provided",
-            // "Invalid currency", bad amount, etc.) instead of a raw 500 —
-            // these are almost always a local configuration problem, not a
-            // bug, and the real cause is only visible in e.StripeError.
+            // Never return Stripe's own message to the browser: for a bad API key it
+            // contains a fragment of the key. Log only the error type and code; the
+            // buyer gets a generic message and nothing has been charged.
+            logger.LogWarning("Stripe could not start checkout: type={Type} code={Code} status={Status}",
+                e.StripeError?.Type ?? "unknown", e.StripeError?.Code ?? "unknown", (int)e.HttpStatusCode);
             return Result.Failure<string>(Error.Failure(
                 "stripe.checkout_session_failed",
-                $"Stripe couldn't start checkout: {e.StripeError?.Message ?? e.Message}"));
+                "We couldn't start secure payment just now. Nothing was charged. Please try again in a moment."));
         }
 
         var attached = order.Status == GiftOrderStatus.Draft

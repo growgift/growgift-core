@@ -6,15 +6,13 @@ import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { hasPending } from "@/lib/redemption";
 import { buildLoginUrl, isRedeemPath, resolvePostAuthDestination, safeInternalPath } from "@/lib/redirects";
-import { AddressFields, emptyAddress, isAddressComplete } from "@/components/AddressFields";
+import { validateSignup, MIN_PASSWORD_LENGTH } from "@/lib/signup";
 
-// Buyer and recipient/family are deliberately separate paths, not just two
-// cards on the same form: they collect different information (buyers give
-// us a shipping address, never touch KYC; recipients and family members
-// verify their identity, never touch an address here) and the backend now
-// tracks them as genuinely distinct roles.
-type Stage = "entry" | "buyer-form" | "verify-choose" | "verify-form";
-type VerifyPersona = "recipient" | "parent";
+// One short form for everyone. Whether the person is sending or receiving a gift, they start with the same
+// basic details; anything extra (a delivery address, an identity check) is asked for later, when it is needed.
+// A link that already knows the person's purpose (?persona=recipient|parent, from the redeem and family
+// flows) keeps that role; everyone else starts as a buyer.
+type Role = "buyer" | "recipient" | "parent";
 
 export default function SignupPage() {
   return (
@@ -30,45 +28,53 @@ function Signup() {
   const then = safeInternalPath(params.get("then"), "/");
 
   const urlPersona = params.get("persona");
-  const [stage, setStage] = useState<Stage>(
-    urlPersona === "buyer" ? "buyer-form" : urlPersona === "recipient" || urlPersona === "parent" ? "verify-form" : "entry",
-  );
-  const [verifyPersona, setVerifyPersona] = useState<VerifyPersona>(urlPersona === "parent" ? "parent" : "recipient");
+  const role: Role = urlPersona === "recipient" || urlPersona === "parent" ? urlPersona : "buyer";
 
+  const [firstName, setFirstName] = useState("");
+  const [familyName, setFamilyName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [address, setAddress] = useState(emptyAddress());
+  const [showPassword, setShowPassword] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ devLink: string | null; role: "buyer" | VerifyPersona; emailSent: boolean } | null>(null);
+  const [done, setDone] = useState<{ devLink: string | null; emailSent: boolean } | null>(null);
 
-  const passwordOk = password.length >= 12;
-  const match = password === confirm;
-  const isBuyer = stage === "buyer-form";
-  const addressOk = !isBuyer || isAddressComplete(address);
-  const canSubmit = email.includes("@") && passwordOk && match && addressOk && !busy;
+  const errors = validateSignup({ firstName, familyName, email, phone, dateOfBirth, password });
+  const valid = Object.keys(errors).length === 0;
 
-  async function submit(role: "buyer" | VerifyPersona) {
+  async function submit() {
+    setTouched(true);
+    if (!valid || busy) return;
     setBusy(true);
     setError(null);
     try {
       const created = await api.register({
-        email,
+        email: email.trim(),
         password,
         role,
-        shippingAddress: role === "buyer" ? address : undefined,
+        firstName: firstName.trim(),
+        familyName: familyName.trim(),
+        phone: phone.trim(),
+        dateOfBirth,
       });
-      // Deliberately NOT signing in automatically: the person confirms the
-      // account by signing in themselves on the next screen, then continues
-      // to wherever they were headed (e.g. their cart). Clear any token left
-      // over from an earlier session so they really do start signed out.
+      // Remember name and phone for this browser session only, to pre-fill the delivery address at checkout.
+      try {
+        sessionStorage.setItem("gg_signup_prefill", JSON.stringify({ firstName: firstName.trim(), familyName: familyName.trim(), phone: phone.trim() }));
+      } catch {
+        /* optional convenience */
+      }
+      // Deliberately NOT signing in automatically: the person confirms the account by signing in themselves
+      // on the next screen, then continues to wherever they were headed. Clear any token left over from an
+      // earlier session so they really do start signed out.
       api.clearSession();
-      setDone({ devLink: created.devVerificationUrl, role, emailSent: created.emailSent ?? true });
+      setDone({ devLink: created.devVerificationUrl, emailSent: created.emailSent ?? true });
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 409
-          ? "An account with this email already exists — try signing in instead."
+          ? "An account with this email already exists. Try signing in instead."
           : e instanceof ApiError
             ? e.message
             : "Something went wrong. Please try again.",
@@ -86,9 +92,7 @@ function Signup() {
     // parent signing up directly is the identity check. Broker onboarding is
     // never inserted ahead of a gift the user came here to redeem.
     const roleDefault =
-      done.role === "buyer"
-        ? "/collections"
-        : `/kyc?then=${encodeURIComponent(done.role === "parent" ? "/family" : "/redeem")}`;
+      role === "buyer" ? "/gift/new" : `/kyc?then=${encodeURIComponent(role === "parent" ? "/family" : "/redeem")}`;
     const continueHref = resolvePostAuthDestination({
       then,
       hasPendingRedemption: hasPending(),
@@ -109,8 +113,8 @@ function Signup() {
             <>We couldn&apos;t send a verification email to {email} just now — you can still sign in.</>
           )}{" "}
           Now sign in with your new account to continue
-          {then.startsWith("/cart") ? " to your cart" : isRedeemPath(then) ? " and get back to your gift" : ""}.
-          {done.role !== "buyer" && " You'll then add a card to finish signing up — nothing is charged for the first 3 months."}
+          {then.startsWith("/checkout") ? " to finish your gift" : isRedeemPath(then) ? " and get back to your gift" : ""}.
+          {role !== "buyer" && " You'll then add a card to finish signing up. Nothing is charged for the first 3 months."}
         </p>
         {done.devLink && (
           <p className="rounded-xl bg-sand/40 border-[1.5px] border-dashed border-sand-deep px-4 py-3 text-xs">
@@ -130,191 +134,100 @@ function Signup() {
     );
   }
 
-  // ---------- Entry: buyer vs. recipient/family ----------
-  if (stage === "entry") {
-    return (
-      <div className="mx-auto max-w-2xl px-5 py-20 space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="font-display text-5xl font-semibold">Create your account</h1>
-          <p className="text-ink/70">First, what brings you here?</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <button
-            onClick={() => setStage("buyer-form")}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
-          >
-            <span className="text-4xl">🎀</span>
-            <p className="font-display text-2xl mt-3">I&apos;m sending a gift</p>
-            <p className="text-sm text-ink/60 mt-2">
-              Just your name and address so we know where to ship the box. No identity
-              verification needed — you&apos;re not opening a brokerage account.
-            </p>
-          </button>
-          <button
-            onClick={() => setStage("verify-choose")}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
-          >
-            <span className="text-4xl">🎁</span>
-            <p className="font-display text-2xl mt-3">I&apos;m receiving a gift, or investing for family</p>
-            <p className="text-sm text-ink/60 mt-2">
-              You&apos;ll own real shares, so we&apos;ll ask you to verify your identity — quick,
-              and only once.
-            </p>
-          </button>
-        </div>
-        <p className="text-center text-sm text-ink/60">
-          Already have an account?{" "}
-          <Link href={buildLoginUrl(then)} className="font-semibold text-bronze hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    );
-  }
-
-  // ---------- Sub-choice: recipient vs. parent (both verify, differ in destination) ----------
-  if (stage === "verify-choose") {
-    return (
-      <div className="mx-auto max-w-2xl px-5 py-20 space-y-8">
-        <button
-          onClick={() => setStage("entry")}
-          className="text-sm font-semibold text-ink/50 hover:text-ink"
-        >
-          ← Back
-        </button>
-        <div className="text-center space-y-2">
-          <h1 className="font-display text-5xl font-semibold">Which one&apos;s you?</h1>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <button
-            onClick={() => {
-              setVerifyPersona("recipient");
-              setStage("verify-form");
-            }}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
-          >
-            <span className="text-4xl">🎁</span>
-            <p className="font-display text-2xl mt-3">I received a gift</p>
-            <p className="text-sm text-ink/60 mt-2">
-              Redeem a code, verify your ID once, and own your shares for real.
-            </p>
-          </button>
-          <button
-            onClick={() => {
-              setVerifyPersona("parent");
-              setStage("verify-form");
-            }}
-            className="rounded-2xl border-[1.5px] border-ink/20 bg-white p-6 text-left hover:border-brand hover:bg-sand-soft transition"
-          >
-            <span className="text-4xl">🌳</span>
-            <p className="font-display text-2xl mt-3">Family investing</p>
-            <p className="text-sm text-ink/60 mt-2">
-              Create child accounts, three savings jars, chores &amp; rewards — transfers at 18.
-            </p>
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ---------- Forms (buyer-form or verify-form) ----------
-  const heading = isBuyer
-    ? "Where should we ship the box?"
-    : verifyPersona === "parent"
-      ? "Set up your family account"
-      : "Verify it's you";
+  // ---------- Single-page form ----------
+  const fieldErr = (k: keyof typeof errors) => (touched && errors[k] ? <p className="text-xs text-red-700 mt-1">{errors[k]}</p> : null);
+  const inputCls = "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-2.5 focus:border-brand outline-none";
 
   return (
-    <div className="mx-auto max-w-xl px-5 py-16 space-y-8">
-      <button
-        onClick={() => setStage(isBuyer ? "entry" : "verify-choose")}
-        className="text-sm font-semibold text-ink/50 hover:text-ink"
-      >
-        ← Back
-      </button>
-
-      <div className="text-center space-y-2">
-        <h1 className="font-display text-5xl font-semibold">{heading}</h1>
-        {!isBuyer && (
-          <p className="text-ink/70">
+    <div className="mx-auto max-w-xl px-5 pt-6 pb-12 space-y-5">
+      <div className="text-center space-y-1">
+        <h1 className="font-display text-4xl font-semibold">Create your account, it&apos;s quick</h1>
+        {role !== "buyer" && (
+          <p className="text-sm text-ink/70">
             {isRedeemPath(then)
-              ? "Two minutes now — then you'll go straight back to your gift."
-              : "Two minutes now — we'll ask you to verify your identity right after this, since you'll be holding real shares."}
+              ? "Two minutes now, then you'll go straight back to your gift."
+              : "Two minutes now. We'll ask you to verify your identity right after, since you'll be holding real shares."}
           </p>
         )}
       </div>
 
-      {isBuyer && (
-        <div className="ticket p-6 space-y-4">
-          <AddressFields value={address} onChange={setAddress} />
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+        className="ticket p-6 space-y-4"
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="text-sm font-bold">First name</span>
+            <input value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" maxLength={60} className={inputCls} />
+            {fieldErr("firstName")}
+          </label>
+          <label className="block">
+            <span className="text-sm font-bold">Family name</span>
+            <input value={familyName} onChange={(e) => setFamilyName(e.target.value)} autoComplete="family-name" maxLength={60} className={inputCls} />
+            {fieldErr("familyName")}
+          </label>
         </div>
-      )}
-
-      <div className="ticket p-8 space-y-4">
         <label className="block">
           <span className="text-sm font-bold">Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
-            placeholder="you@example.com"
-          />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className={inputCls} placeholder="you@example.com" />
+          {fieldErr("email")}
         </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-sm font-bold">Phone</span>
+            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" className={inputCls} placeholder="04xx xxx xxx" />
+            {fieldErr("phone")}
+          </label>
+          <label className="block">
+            <span className="text-sm font-bold">Date of birth</span>
+            <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} autoComplete="bday" className={inputCls} />
+            {fieldErr("dateOfBirth")}
+          </label>
+        </div>
         <label className="block">
           <span className="text-sm font-bold">Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
-            placeholder="At least 12 characters"
-          />
-          {password && !passwordOk && (
-            <p className="text-xs text-red-700 mt-1">Needs at least 12 characters.</p>
-          )}
-        </label>
-        <label className="block">
-          <span className="text-sm font-bold">Confirm password</span>
-          <input
-            type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            autoComplete="new-password"
-            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
-          />
-          {confirm && !match && <p className="text-xs text-red-700 mt-1">Passwords don&apos;t match.</p>}
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              className={`${inputCls} pr-16`}
+              placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-bronze hover:underline"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+          {fieldErr("password")}
         </label>
 
-        {error && <p className="text-sm text-red-700">{error}</p>}
-        {isBuyer && !addressOk && (email || password) && (
-          <p className="text-xs text-ink/50">Fill in your shipping address above to continue.</p>
-        )}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
         <button
-          onClick={() => submit(isBuyer ? "buyer" : verifyPersona)}
-          disabled={!canSubmit}
+          type="submit"
+          disabled={busy}
           className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
         >
-          {busy
-            ? "Creating account…"
-            : isBuyer
-              ? "Create account & choose a gift"
-              : verifyPersona === "parent"
-                ? "Create account & verify"
-                : "Create account & continue"}
+          {busy ? "Creating account…" : "Create account"}
         </button>
 
-        {!isBuyer && (
+        {role !== "buyer" && (
           <p className="text-xs text-ink/50 text-center">
-            {isRedeemPath(then)
-              ? "You'll set up your family and choose who the gift is for first. A one-time identity check (about 2 minutes with photo ID) only comes at the very end, when you claim — it's required by law before you can own securities."
-              : "Next step after this: a one-time identity check (about 2 minutes with photo ID) — required by law before you can own securities."}
+            Next step after this: a one-time identity check (about 2 minutes with photo ID), required by law before you can own securities.
           </p>
         )}
-      </div>
+      </form>
 
       <p className="text-center text-sm text-ink/60">
         Already have an account?{" "}
