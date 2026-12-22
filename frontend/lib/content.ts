@@ -25,7 +25,7 @@ export const GIFTING_STEPS: Step[] = [
     title: "They scan, redeem, own",
     bullets: [
       "The recipient scans the QR code and verifies their identity once.",
-      "The shares transfer into their own account.",
+      "The shares are bought and redeemed into their own account.",
       "A parent or guardian looks after the account, while kids get their own safe, view-only space to follow their shares.",
     ],
   },
@@ -54,6 +54,10 @@ export type Faq = { q: string; a: string };
 // Fees and limits are described, not quoted, except the gift limits that the
 // gift builder itself enforces.
 export const FAQS: Faq[] = [
+  {
+    q: "Which shares can I gift?",
+    a: "US-listed shares and ETFs only. Shares are bought in US dollars and valued in Australian dollars at the day's rate.",
+  },
   {
     q: "What is GrowGift?",
     a: "GrowGift lets you give a piece of a real share, on its own or in a gift box. The recipient redeems a one-time code and the shares are bought into an account in their own name.",

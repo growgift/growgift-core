@@ -20,8 +20,11 @@ public static class IdentityEndpoints
             var exists = await db.Users.AnyAsync(u => u.Email == body.Email.ToLowerInvariant(), ct);
             if (exists) return Results.Conflict(new { error = new { code = "user.email_taken", message = "An account with this email already exists." } });
 
-            if (body.Password.Length < 12)
-                return Results.BadRequest(new { error = new { code = "user.password_too_short", message = "Password must be at least 12 characters." } });
+            // Product decision (design review): a shorter password with simple composition rules.
+            // Same rule as the web and mobile sign-up forms (lib/signup.ts). Login attempts are rate-limited
+            // and accounts lock out after repeated failures, which is what protects a shorter password.
+            if (body.Password.Length < 6 || !body.Password.Any(char.IsUpper) || !body.Password.Any(c => !char.IsLetterOrDigit(c)))
+                return Results.BadRequest(new { error = new { code = "user.password_too_weak", message = "Password must be at least 6 characters with a capital letter and a special character." } });
 
             // Buyer, recipient, and parent are now genuinely distinct roles —
             // previously recipients silently registered as UserRole.Buyer too,

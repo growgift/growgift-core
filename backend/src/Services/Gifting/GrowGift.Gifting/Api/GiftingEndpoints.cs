@@ -165,7 +165,8 @@ public static class GiftingEndpoints
             return Results.Json(GrowGift.SharedKernel.Billing.BillingGate.BlockedBody, statusCode: StatusCodes.Status402PaymentRequired);
 
         var buyerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var result = await sender.Send(new CreateMultiOrderCheckoutSessionCommand(body.OrderIds, buyerId), ct);
+        var result = await sender.Send(new CreateMultiOrderCheckoutSessionCommand(
+            body.OrderIds, buyerId, user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email")), ct);
         return result.IsFailure ? result.Error.ToProblem() : Results.Ok(new { checkoutUrl = result.Value });
     }
 

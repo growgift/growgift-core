@@ -6,7 +6,7 @@ import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { hasPending } from "@/lib/redemption";
 import { buildLoginUrl, isRedeemPath, resolvePostAuthDestination, safeInternalPath } from "@/lib/redirects";
-import { validateSignup, MIN_PASSWORD_LENGTH } from "@/lib/signup";
+import { validateSignup, PASSWORD_HINT } from "@/lib/signup";
 
 // One short form for everyone. Whether the person is sending or receiving a gift, they start with the same
 // basic details; anything extra (a delivery address, an identity check) is asked for later, when it is needed.
@@ -197,7 +197,7 @@ function Signup() {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
               className={`${inputCls} pr-16`}
-              placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+              placeholder="6+ characters, a capital and a symbol"
             />
             <button
               type="button"
@@ -209,7 +209,7 @@ function Signup() {
               {showPassword ? "Hide" : "Show"}
             </button>
           </div>
-          {fieldErr("password")}
+          {fieldErr("password") ?? <p className="text-xs text-ink/50 mt-1">{PASSWORD_HINT}</p>}
         </label>
 
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

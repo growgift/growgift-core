@@ -63,7 +63,11 @@ public static class CatalogSeed
         New("food", "Food & Treats", "Brands from their favourite snacks", "🍫", 8,
             ("HSY", "Hershey", "Chocolate, Kisses and Reese's"),
             ("MDLZ", "Mondelez", "Oreo, Cadbury and Toblerone"),
-            ("DPZ", "Domino's", "Pizza night, delivered"))
+            ("DPZ", "Domino's", "Pizza night, delivered")),
+        New("etfs", "Index Funds (ETFs)", "Own a slice of hundreds of companies at once", "📈", 9,
+            ("VOO", "Vanguard S&P 500 ETF", "Tracks 500 of the biggest US companies"),
+            ("VTI", "Vanguard Total Stock Market ETF", "Owns a slice of almost the whole US market"),
+            ("QQQ", "Invesco QQQ Trust", "Tracks the Nasdaq-100, home of many big tech names"))
     ];
 
     private static Collection New(string slug, string title, string tagline, string emoji, int sort,

@@ -103,6 +103,17 @@ export const collections: CollectionDef[] = [
       { symbol: "DPZ", name: "Domino's", blurb: "Pizza night, delivered" },
     ],
   },
+  {
+    slug: "etfs",
+    name: "Index Funds (ETFs)",
+    tagline: "Own a slice of hundreds of companies at once",
+    emoji: "📈",
+    companies: [
+      { symbol: "VOO", name: "Vanguard S&P 500 ETF", blurb: "Tracks 500 of the biggest US companies" },
+      { symbol: "VTI", name: "Vanguard Total Stock Market ETF", blurb: "Owns a slice of almost the whole US market" },
+      { symbol: "QQQ", name: "Invesco QQQ Trust", blurb: "Tracks the Nasdaq-100, home of many big tech names" },
+    ],
+  },
 ];
 
 export function findCollection(slug: string | null): CollectionDef {

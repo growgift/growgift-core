@@ -5,7 +5,7 @@ import { clearDraft } from "@/lib/giftDraft";
 import { clearAttempt } from "@/lib/orderAttempt";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import QRCode from "qrcode";
+import { PhotoSlot } from "@/components/PhotoSlot";
 import { api } from "@/lib/api";
 import { confirmationFor } from "@/lib/giftStatus";
 
@@ -47,6 +47,7 @@ function Confirmation() {
   // couldn't ask. Either one means we must NOT claim the payment went through.
   const [paymentCheck, setPaymentCheck] = useState<"checking" | "paid" | "unpaid" | "unreachable">("checking");
 
+  // NOTE: the redemption code and QR are deliberately not shown here; they are delivered by email only.
   // The code isn't generated synchronously at checkout — it's issued once
   // Stripe's webhook confirms payment (see GiftOrderPaidConsumer), which
   // can trail the buyer's redirect back here by a few seconds, or — if the
@@ -123,21 +124,6 @@ function Confirmation() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderIds.join(",")]);
 
-  // One QR per order, generated as each order's code arrives.
-  useEffect(() => {
-    for (const [id, state] of Object.entries(orders)) {
-      if (state.code && !state.qrDataUrl) {
-        QRCode.toDataURL(`${window.location.origin}/redeem?code=${encodeURIComponent(state.code)}`, {
-          width: 240,
-          margin: 1,
-        })
-          .then((url) => setOrders((prev) => ({ ...prev, [id]: { ...prev[id], qrDataUrl: url } })))
-          .catch(() => {}); // non-fatal — the plaintext code alone is still fully usable without the QR
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders]);
-
   const states = Object.entries(orders);
   const readyCodes = states.filter(([, s]) => s.code);
 
@@ -160,37 +146,23 @@ function Confirmation() {
   const view = confirmationFor(states.map(([, s]) => s.status), paymentCheck);
 
   return (
-    <div className="mx-auto max-w-xl px-5 py-24 text-center space-y-6">
-      <span className="text-6xl">🎁</span>
-      <h1 className="font-display text-5xl font-semibold">
+    <div className="mx-auto max-w-xl px-5 py-12 text-center space-y-6">
+            <h1 className="font-display text-5xl font-semibold">
         {view.headline}
       </h1>
 
       {view.celebrate && (
-        <p className="text-ink/70 max-w-md mx-auto">
-          Thank you for giving a gift that can grow over time. Your purchase was successful. You can follow its status
-          in My Profile, and share the code below with your recipient so they can redeem it.
-        </p>
-      )}
-
-      {readyCodes.map(([id, state]) => (
-        <div key={id} className="ticket p-8 space-y-4">
-          <p className="text-sm font-bold text-ink/60">Your redemption code</p>
-          <p className="font-mono text-3xl tracking-widest">{state.code}</p>
-          {state.qrDataUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- a short-lived data: URI, not worth Next's remote-image pipeline
-            <img
-              src={state.qrDataUrl}
-              alt="Redemption QR code"
-              className="mx-auto rounded-xl border-[1.5px] border-ink/10"
-            />
-          )}
-          <p className="text-sm text-ink/70">
-            Share this with your recipient — scanning the QR (or typing the code at growgift.com.au/redeem) is all they
-            need to claim their shares. If you chose a gift box, it will arrive separately; you can follow it in My Profile.
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <PhotoSlot src="/gallery/gift-box-outside.jpg" alt="The GrowGift gift box, wrapped and ready" label="Photo: the gift box" className="aspect-square w-full rounded-2xl" />
+            <PhotoSlot src="/gallery/gift-box-inside.jpg" alt="Inside the GrowGift gift box" label="Photo: inside the box" className="aspect-square w-full rounded-2xl" />
+          </div>
+          <p className="text-ink/70 max-w-md mx-auto">
+            Thank you for giving a gift that grows. We&apos;ve emailed you the details, and the redemption code and QR code
+            are sent to you by email only. Your gift box is being prepared and you can follow it in My Profile.
           </p>
-        </div>
-      ))}
+        </>
+      )}
 
       {stillPending.length > 0 && paymentCheck === "unpaid" && (
         <div className="space-y-3">
@@ -240,16 +212,9 @@ function Confirmation() {
           <p className="text-ink/70 max-w-md mx-auto">
             {anyNotYetConfirmed
               ? "Confirming your payment now — this usually takes just a few seconds…"
-              : "Generating your redemption code now, this usually takes a few seconds…"}
+              : "Preparing your gift now, this usually takes a few seconds…"}
           </p>
         ))}
-
-      {orderIds.length > 0 && (
-        <p className="text-xs text-ink/40 font-mono break-all">
-          order{orderIds.length > 1 ? "s" : ""} {orderIds.join(", ")}
-          {sessionId ? ` · stripe session ${sessionId.slice(0, 20)}…` : ""}
-        </p>
-      )}
 
       <div className="flex flex-wrap justify-center gap-4">
         <Link
@@ -263,12 +228,6 @@ function Confirmation() {
           className="rounded-full border-[1.5px] border-ink px-6 py-3 font-semibold hover:bg-sand-soft transition"
         >
           Send another gift
-        </Link>
-        <Link
-          href="/"
-          className="rounded-full border-[1.5px] border-ink px-6 py-3 font-semibold hover:bg-sand-soft transition"
-        >
-          Back home
         </Link>
       </div>
     </div>

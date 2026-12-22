@@ -50,7 +50,10 @@ public sealed class GiftOrder : AggregateRoot<Guid>
     {
         ["BOX-CLASSIC"] = 12m,
         ["BOX-DELUXE"] = 29m,
-        ["BOX-GRAND"] = 49m,
+        // The Signature Share Gift Box is sold as "$49, includes $20 of shares". The share amount is charged
+        // separately (minimum $20), so the box itself is 29: 29 + 20 = 49 for the default gift. Orders created
+        // before this change keep the BoxPrice they were created with.
+        ["BOX-GRAND"] = 29m,
     };
 
     private static readonly Dictionary<GiftOrderStatus, GiftOrderStatus[]> AllowedTransitions = new()

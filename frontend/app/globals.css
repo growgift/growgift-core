@@ -3,12 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --ink: #0f1c2e;
-  --canvas: #ffffff;
-  --brand-deep: #243b5c;
-  --sand: #dcc9b8;
-  --sand-soft: #f6f1ec;
-  --bronze: #8f6540;
+  --ink: #2c221e;
+  --canvas: #faf8f5;
+  --brand-deep: #4a3b33;
+  --sand: #e8e1d5;
+  --sand-soft: #f2ede4;
+  --bronze: #6b5d50;
 }
 
 body {
@@ -30,12 +30,12 @@ body {
   background: white;
   border: 1.5px solid var(--ink);
   border-radius: 18px;
-  box-shadow: 0 12px 32px -16px rgba(15, 28, 46, 0.30);
+  box-shadow: 0 12px 32px -16px rgba(44, 34, 30, 0.30);
 }
 
 .ticket-perf {
   position: relative;
-  border-top: 2px dashed rgba(15, 28, 46, 0.30);
+  border-top: 2px dashed rgba(44, 34, 30, 0.30);
 }
 
 .ticket-perf::before,
@@ -64,7 +64,7 @@ body {
 
 /* Soft sand wash for hero surfaces (the page itself stays white) */
 .grain {
-  background: linear-gradient(180deg, #ffffff 0%, var(--sand-soft) 100%);
+  background: linear-gradient(180deg, var(--canvas) 0%, var(--sand-soft) 100%);
 }
 
 /* Child area: playful background */

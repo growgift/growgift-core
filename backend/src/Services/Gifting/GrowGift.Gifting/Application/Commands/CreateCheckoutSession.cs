@@ -123,7 +123,7 @@ public static class CheckoutLineItems
                     UnitAmountDecimal = boxPrice.Amount * 100m,
                     ProductData = new SessionLineItemPriceDataProductDataOptions
                     {
-                        Name = $"Gift box ({order.BoxSku})",
+                        Name = order.BoxSku == "BOX-GRAND" ? "Signature Share Gift Box" : $"Gift box ({order.BoxSku})",
                         Description = "Physical packaging for the redemption card."
                     }
                 }

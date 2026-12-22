@@ -4,10 +4,9 @@ Drop real photos here (JPG, about 1600 px on the long side, under 400 KB each). 
 
 | File | Where it appears |
 |---|---|
-| `gift-box-outside.jpg` | Home page gallery (tall tile) |
-| `gift-box-inside.jpg` | Home page gallery |
-| `kid-receiving-gift.jpg` | Home page gallery |
-| `delivery-gift-box.jpg` | Gift builder, first step, "Physical gift box" |
-| `delivery-email.jpg` | Gift builder, first step, "Digital via email" |
+| `gift-box-inside.jpg` | Home page hero; payment success page |
+| `gift-box-outside.jpg` | Gift builder step 1 (physical box); payment success page |
+| `delivery-gift-box.jpg` | Spare copy of the closed box |
+| `kid-receiving-gift.jpg`, `delivery-email.jpg` | Not used yet (optional) |
 
 Use photos you own or have licensed, and get consent for any child who appears in one.

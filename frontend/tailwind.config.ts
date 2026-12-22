@@ -1,22 +1,23 @@
 import type { Config } from "tailwindcss";
 
-// Palette taken from the GrowGift logo: deep navy and warm sand, on white.
-//   ink / brand  navy        text, primary buttons
-//   brand-deep   lighter navy (hover)
-//   sand         logo beige   fills, highlights, dark-section accents
-//   sand-soft    pale sand    selected cards, hover fills, soft sections
-//   bronze       dark sand    accent TEXT on white (meets WCAG AA)
+// "Alabaster Ivory & Deep Espresso" (design review V3): quiet luxury, warm neutrals instead of pure white and black.
+//   ink / brand  Deep Espresso  #2C221E  text, primary buttons
+//   canvas       Alabaster Ivory #FAF8F5  page background
+//   sand         Warm Sand    #E8E1D5  fills, borders, highlights
+//   taupe        Muted Taupe  #8C7D70  secondary text and icons (large text only on ivory)
+//   bronze       darker taupe #6B5D50  accent TEXT (meets WCAG AA on ivory)
 // One accent everywhere: no separate orange or green.
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: "#0F1C2E",
-        canvas: "#FFFFFF",
-        brand: { DEFAULT: "#0F1C2E", deep: "#243B5C" },
-        sand: { DEFAULT: "#DCC9B8", soft: "#F6F1EC", deep: "#C4A98F" },
-        bronze: "#8F6540",
+        ink: "#2C221E",
+        canvas: "#FAF8F5",
+        brand: { DEFAULT: "#2C221E", deep: "#4A3B33" },
+        sand: { DEFAULT: "#E8E1D5", soft: "#F2EDE4", deep: "#D3C7B4" },
+        taupe: "#8C7D70",
+        bronze: "#6B5D50",
         // Child area only: bright, friendly accents
         kid: {
           sky: "#DCEEFF",
@@ -33,8 +34,8 @@ export default {
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        lift: "0 2px 0 0 #0F1C2E",
-        card: "0 12px 32px -16px rgba(15, 28, 46, 0.30)",
+        lift: "0 2px 0 0 #2C221E",
+        card: "0 12px 32px -16px rgba(44, 34, 30, 0.22)",
       },
     },
   },

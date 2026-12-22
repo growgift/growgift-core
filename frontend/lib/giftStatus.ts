@@ -17,7 +17,7 @@ export type GiftStatusView = {
 
 type OrderLike = { status: string; deliveryMethod?: string; recipientName?: string | null };
 
-const BOX_NAMES: Record<string, string> = { "BOX-CLASSIC": "Classic gift box", "BOX-DELUXE": "Deluxe gift box", "BOX-GRAND": "Grand gift box" };
+const BOX_NAMES: Record<string, string> = { "BOX-CLASSIC": "Classic gift box", "BOX-DELUXE": "Deluxe gift box", "BOX-GRAND": "Signature Share Gift Box" };
 
 export function boxName(sku: string | null | undefined): string | null {
   if (!sku) return null;

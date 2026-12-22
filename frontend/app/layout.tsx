@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Nunito_Sans, IBM_Plex_Mono } from "next/font/google";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
+import { Logo } from "@/components/Logo";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -34,8 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <footer className="border-t border-ink/10 mt-24 bg-sand-soft">
           <div className="mx-auto max-w-6xl px-5 py-10 text-sm text-ink/70 space-y-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-horizontal-navy.png" alt="GrowGift" width={140} height={30} className="h-7 w-auto" />
+            <Logo />
             <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1 font-semibold text-ink">
               <Link href="/about" className="hover:text-bronze">Our story</Link>
               <Link href="/how-it-works" className="hover:text-bronze">How it works</Link>

@@ -1,6 +1,7 @@
 // Sign-up form rules, kept pure so they can be unit tested and reused by the mobile app.
 
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 6;
+export const PASSWORD_HINT = "At least 6 characters, with a capital letter and a special character (like ! or #).";
 export const MIN_AGE_YEARS = 18;
 
 export type SignupFields = {
@@ -27,6 +28,11 @@ export function ageOn(dateOfBirth: string, today: Date): number | null {
   return age;
 }
 
+/** Same rule the server enforces on sign-up. */
+export function isValidPassword(password: string): boolean {
+  return password.length >= MIN_PASSWORD_LENGTH && /[A-Z]/.test(password) && /[^A-Za-z0-9]/.test(password);
+}
+
 export function isPlausiblePhone(phone: string): boolean {
   if (!/^[+\d][\d\s()-]*$/.test(phone.trim())) return false;
   const digits = phone.replace(/\D/g, "");
@@ -42,6 +48,6 @@ export function validateSignup(f: SignupFields, today: Date = new Date()): Signu
   const age = ageOn(f.dateOfBirth, today);
   if (age === null || age > 120) e.dateOfBirth = "Enter your date of birth.";
   else if (age < MIN_AGE_YEARS) e.dateOfBirth = `You must be ${MIN_AGE_YEARS} or older to create an account.`;
-  if (f.password.length < MIN_PASSWORD_LENGTH) e.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (!isValidPassword(f.password)) e.password = PASSWORD_HINT;
   return e;
 }

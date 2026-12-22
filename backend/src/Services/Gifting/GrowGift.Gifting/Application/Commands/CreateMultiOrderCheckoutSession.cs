@@ -18,7 +18,7 @@ namespace GrowGift.Gifting.Application.Commands;
 /// webhook (StripeWebhook in GiftingEndpoints) confirms every one of them
 /// from the same "orderIds" metadata list this sets.
 /// </summary>
-public sealed record CreateMultiOrderCheckoutSessionCommand(IReadOnlyList<Guid> OrderIds, Guid BuyerId)
+public sealed record CreateMultiOrderCheckoutSessionCommand(IReadOnlyList<Guid> OrderIds, Guid BuyerId, string? CustomerEmail = null)
     : IRequest<Result<string>>;
 
 public sealed class CreateMultiOrderCheckoutSessionHandler(GiftingDbContext db, IConfiguration config, ILogger<CreateMultiOrderCheckoutSessionHandler> logger)
@@ -49,7 +49,9 @@ public sealed class CreateMultiOrderCheckoutSessionHandler(GiftingDbContext db, 
         {
             Mode = "payment",
             SuccessUrl = $"{frontendUrl}/gift/confirmation?order_ids={orderIdsCsv}&session_id={{CHECKOUT_SESSION_ID}}",
-            CancelUrl = $"{frontendUrl}/cart?cancelled=1",
+            CancelUrl = $"{frontendUrl}/checkout?cancelled=1",
+            // Pre-fill (and lock) the buyer's email so Stripe's page does not ask for it again.
+            CustomerEmail = string.IsNullOrWhiteSpace(request.CustomerEmail) ? null : request.CustomerEmail,
             LineItems = lineItems,
             PaymentIntentData = new SessionPaymentIntentDataOptions
             {

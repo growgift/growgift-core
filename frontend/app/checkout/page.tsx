@@ -83,8 +83,11 @@ export default function CheckoutPage() {
   const message = draft.message ?? "";
   const emailOk = /^\S+@\S+\.\S+$/.test(recipientEmail.trim());
   const detailsOk = recipientName.trim().length > 0 && (physical || emailOk);
-  const b = giftBreakdown(draft.deliveryMethod, draft.amount);
-  const addressReady = !physical || (!!address && !editingAddress);
+  // Postage is only added once a delivery address is known (saved, or complete and about to be saved by Pay).
+  const addressKnown = !!address || isAddressComplete(addressDraft);
+  const b = giftBreakdown(draft.deliveryMethod, draft.amount, physical && signedIn && addressKnown);
+  // Comment 19: Pay never stays greyed out just because "Save address" wasn't pressed. A complete address is saved by Pay itself.
+  const addressReady = !physical || (editingAddress ? isAddressComplete(addressDraft) : !!address);
   const inputCls = "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none";
 
   async function saveAddress() {
@@ -103,6 +106,11 @@ export default function CheckoutPage() {
     setBusy(true);
     setError(null);
     try {
+      if (physical && editingAddress) {
+        await api.updateShippingAddress(addressDraft);
+        setAddress(addressDraft);
+        setEditingAddress(false);
+      }
       // A retry (failed payment start, refresh, double click) reuses the order already created for these exact
       // details instead of creating another. Only the payment session is requested again.
       const boxSku = physical ? GIFT_BOX.sku : null;
@@ -144,6 +152,41 @@ export default function CheckoutPage() {
     }
   }
 
+  const priceBox = (
+    <>
+  <dl className="rounded-2xl border-[1.5px] border-ink bg-white divide-y divide-ink/10 text-sm">
+  {physical ? (
+    <div className="flex justify-between px-5 py-2.5">
+      <dt>Gift box (includes ${Math.min(draft.amount, 20)} of {draft.companyName} shares)</dt>
+      <dd className="font-mono">${b.bundle.toFixed(2)}</dd>
+    </div>
+  ) : (
+    <div className="flex justify-between px-5 py-2.5">
+      <dt>Digital gift: {draft.companyName} shares</dt>
+      <dd className="font-mono">${b.shares.toFixed(2)}</dd>
+    </div>
+  )}
+  {b.extraShares > 0 && (
+    <div className="flex justify-between px-5 py-2.5">
+      <dt>Additional shares</dt>
+      <dd className="font-mono">${b.extraShares.toFixed(2)}</dd>
+    </div>
+  )}
+  {(b.fee > 0 || !physical) && (
+    <div className="flex justify-between px-5 py-2.5">
+      <dt>{physical ? "Postage (standard delivery)" : "Service fee"}</dt>
+      <dd className="font-mono">${b.fee.toFixed(2)}</dd>
+    </div>
+  )}
+  <div className="flex justify-between px-5 py-2.5 font-bold">
+    <dt>Total</dt>
+    <dd className="font-mono">${b.total.toFixed(2)} {CURRENCY}</dd>
+  </div>
+</dl>
+{physical && b.fee === 0 && <p className="-mt-3 text-xs text-ink/55">Postage is added once you enter the delivery address.</p>}
+    </>
+  );
+
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-14 space-y-6">
       <div className="flex items-center justify-between">
@@ -153,33 +196,6 @@ export default function CheckoutPage() {
         <p className="text-sm font-semibold text-ink/60">Checkout</p>
       </div>
       <h1 className="font-display text-4xl font-semibold">Checkout</h1>
-
-      <dl className="rounded-2xl border-[1.5px] border-ink bg-white divide-y divide-ink/10">
-        <div className="px-5 py-3 text-sm">
-          <dt className="font-bold">{physical ? GIFT_BOX.name : "Instant Digital Gift"}</dt>
-          <dd className="text-ink/60">
-            {draft.companyName} ({draft.symbol})
-          </dd>
-        </div>
-        <div className="flex justify-between px-5 py-3 text-sm">
-          <dt>Shares</dt>
-          <dd className="font-mono">${b.shares.toFixed(2)}</dd>
-        </div>
-        {b.box > 0 && (
-          <div className="flex justify-between px-5 py-3 text-sm">
-            <dt>Gift box</dt>
-            <dd className="font-mono">${b.box.toFixed(2)}</dd>
-          </div>
-        )}
-        <div className="flex justify-between px-5 py-3 text-sm">
-          <dt>{physical ? "Postage" : "Service fee"}</dt>
-          <dd className="font-mono">${b.fee.toFixed(2)}</dd>
-        </div>
-        <div className="flex justify-between px-5 py-3 text-sm font-bold">
-          <dt>Total</dt>
-          <dd className="font-mono">${b.total.toFixed(2)} {CURRENCY}</dd>
-        </div>
-      </dl>
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-semibold">Who is it for?</h2>
@@ -215,7 +231,8 @@ export default function CheckoutPage() {
         </section>
       ) : (
         <>
-          {physical && (
+          {priceBox}
+                {physical && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-2xl font-semibold">Where should we send the box?</h2>
@@ -278,6 +295,7 @@ export default function CheckoutPage() {
           {!detailsOk && <p className="text-xs text-ink/50 text-center">Add the recipient&apos;s {physical ? "name" : "name and email"} to continue.</p>}
         </>
       )}
+      {!signedIn && priceBox}
       <p className="text-xs text-ink/50 text-center">Payment is taken on Stripe&apos;s secure page. Card details never touch GrowGift.</p>
     </div>
   );
