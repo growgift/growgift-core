@@ -22,14 +22,25 @@ using SendGrid.Helpers.Mail;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// No fallback to a placeholder key here (unlike some other services'
-// "dev-only" defaults) — an email provider either has a real key or it
-// doesn't, and a placeholder would just fail every send with a confusing
-// SendGrid 401 instead of a clear startup error naming the actual problem.
-var sendGridApiKey = Environment.GetEnvironmentVariable("SENDGRID_API_KEY")
-    ?? builder.Configuration["SendGrid:ApiKey"]
-    ?? throw new InvalidOperationException("SENDGRID_API_KEY is not configured.");
-builder.Services.AddSingleton<ISendGridClient>(new SendGridClient(sendGridApiKey));
+// Email:Mode = Log (the default while there is no active provider account): nothing is sent, each send is logged
+// and reported as successful, see LogOnlyEmail.cs. To send for real, set Email:Mode=SendGrid (env Email__Mode)
+// and provide SENDGRID_API_KEY. In SendGrid mode there is deliberately no placeholder key: a missing key is a
+// clear startup error rather than a confusing 401 on every send.
+var emailMode = builder.Configuration["Email:Mode"] ?? "Log";
+if (emailMode.Equals("SendGrid", StringComparison.OrdinalIgnoreCase))
+{
+    var sendGridApiKey = Environment.GetEnvironmentVariable("SENDGRID_API_KEY")
+        ?? builder.Configuration["SendGrid:ApiKey"]
+        ?? throw new InvalidOperationException("SENDGRID_API_KEY is not configured (Email:Mode=SendGrid).");
+    builder.Services.AddSingleton<ISendGridClient>(new SendGridClient(sendGridApiKey));
+}
+else
+{
+    builder.Services.AddSingleton<ISendGridClient>(sp =>
+        new SendGridClient(
+            new HttpClient(new GrowGift.Notifications.LogOnlyEmailHandler(sp.GetRequiredService<ILoggerFactory>().CreateLogger("EmailLog"))),
+            new SendGridClientOptions { ApiKey = "log-only" }));
+}
 
 builder.Services.AddHealthChecks();
 var app = builder.Build();

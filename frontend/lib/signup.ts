@@ -1,7 +1,7 @@
 // Sign-up form rules, kept pure so they can be unit tested and reused by the mobile app.
 
-export const MIN_PASSWORD_LENGTH = 6;
-export const PASSWORD_HINT = "At least 6 characters, with a capital letter and a special character (like ! or #).";
+export const MIN_PASSWORD_LENGTH = 12;
+export const PASSWORD_HINT = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
 export const MIN_AGE_YEARS = 18;
 
 export type SignupFields = {
@@ -30,7 +30,7 @@ export function ageOn(dateOfBirth: string, today: Date): number | null {
 
 /** Same rule the server enforces on sign-up. */
 export function isValidPassword(password: string): boolean {
-  return password.length >= MIN_PASSWORD_LENGTH && /[A-Z]/.test(password) && /[^A-Za-z0-9]/.test(password);
+  return password.length >= MIN_PASSWORD_LENGTH;
 }
 
 export function isPlausiblePhone(phone: string): boolean {

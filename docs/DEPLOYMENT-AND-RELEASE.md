@@ -93,7 +93,7 @@ All values come from the environment. None are committed.
 | `STRIPE_PRICE_ID`, `BILLING_ENFORCE_FROM_UTC`, `BILLING_TRIAL_MONTHS`, `BILLING_MIN_CARD_MONTHS` | Identity | No | Billing settings |
 | `VIEWTRADE_*` (base URLs, `API_KEY`, `API_SECRET`, firm and branch ids, `AUTH_SCHEME`, `FORM_ID`) | Brokerage | Key and secret: **Yes** | Sandbox until go-live |
 | `SHIPPIT_API_SECRET` (or `SHIPPIT_API_KEY`), `SHIPPIT_BASE_URL`, `SHIPPIT_WEBHOOK_TOKEN`, `SHIPPIT_WEBHOOK_URL` | Fulfillment | Secret and token: **Yes** | Staging only |
-| `SENDGRID_API_KEY`, `SendGrid__FromAddress` | Notifications | Key: **Yes** | Service will not start without the key |
+| `SENDGRID_API_KEY`, `SendGrid__FromAddress` | Notifications | Key: **Yes** | Only when `Email__Mode=SendGrid`. In the default `Log` mode no e-mail is sent. Set SendGrid mode before go-live |
 | Database connection strings and passwords | each service | **Yes** | One role per service; dev passwords (`dev_<schema>`) must never reach staging or production |
 
 ## 8. Pre-release checklist

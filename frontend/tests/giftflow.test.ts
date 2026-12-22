@@ -7,7 +7,7 @@ import { initialsFor } from "../lib/initials.ts";
 import { scrubSecrets } from "../lib/secrets.ts";
 
 const today = new Date(Date.UTC(2026, 11, 9));
-const good: SignupFields = { firstName: "Bose", familyName: "Babu", email: "b@example.com", phone: "0412 345 678", dateOfBirth: "1988-05-20", password: "Correct#horse" };
+const good: SignupFields = { firstName: "Bose", familyName: "Babu", email: "b@example.com", phone: "0412 345 678", dateOfBirth: "1988-05-20", password: "correct horse battery" };
 
 test("signup: a complete form has no errors", () => assert.deepEqual(validateSignup(good, today), {}));
 test("signup: first and family name are required separately", () => {
@@ -27,9 +27,10 @@ test("signup: date of birth must be real, not future, and 18+", () => {
   assert.equal(ageOn("2008-12-09", today), 18);
   assert.equal(ageOn("2008-12-10", today), 17);
 });
-test("signup: password needs 6+ characters, a capital and a special character", () => {
-  for (const bad of ["Ab#1", "abcdef#", "Abcdefg1", "ABCDEF"]) assert.ok(validateSignup({ ...good, password: bad }, today).password, bad);
-  for (const ok of ["Abcd#1", "Passw0rd!", "x Y z!A"]) assert.equal(validateSignup({ ...good, password: ok }, today).password, undefined, ok);
+test("signup: password needs 12 characters", () => {
+  assert.ok(validateSignup({ ...good, password: "Short#1" }, today).password);
+  assert.ok(validateSignup({ ...good, password: "elevenchars" }, today).password);
+  assert.equal(validateSignup({ ...good, password: "twelve chars" }, today).password, undefined);
 });
 
 test("pricing: default amount is $20 and is the first preset", () => {

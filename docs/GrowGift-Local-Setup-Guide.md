@@ -134,7 +134,8 @@ Replace every `<...>` and `xxxx` with **your own test or sandbox value**. Never 
 | `VIEWTRADE_API_SECRET` | `<your sandbox API secret>` | Brokerage | **Yes** |
 | `VIEWTRADE_FIRM_ID` | `<your firm id>` | Brokerage | Account-specific |
 | `VIEWTRADE_BRANCH_ID` | `<your branch id>` | Brokerage | Account-specific |
-| `SENDGRID_API_KEY` | `SG.xxxx` | E-mail (Notifications service, port 5007) | **Yes** |
+| `Email__Mode` | `Log` (default) or `SendGrid` | `Log` sends no e-mail: each send is logged (recipient and subject) and the account-verification link is printed in the Notifications console. `SendGrid` sends for real | No |
+| `SENDGRID_API_KEY` | `SG.xxxx` | E-mail, only when `Email__Mode=SendGrid` | Only in SendGrid mode |
 | `SendGrid__FromAddress` | `no-reply@your-domain.example` | E-mail sender address | No |
 | `SHIPPIT_API_KEY` | `<your staging key>` | Shipping (**staging only**). `SHIPPIT_API_SECRET` is also accepted. | **Yes** |
 | `SHIPPIT_BASE_URL` | `https://app.staging.shippit.com/api/3` | Shipping (**staging only**) | No |
@@ -172,7 +173,9 @@ export VIEWTRADE_FIRM_ID="<your firm id>"
 export VIEWTRADE_BRANCH_ID="<your branch id>"
 
 # E-mail
-export SENDGRID_API_KEY="SG.xxxx"
+# Only needed to send real e-mail (default mode is Log, which sends nothing):
+# export Email__Mode=SendGrid
+# export SENDGRID_API_KEY="SG.xxxx"
 export SendGrid__FromAddress="no-reply@your-domain.example"
 
 # Shippit (staging only)
