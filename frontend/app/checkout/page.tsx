@@ -189,13 +189,11 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-5 pt-4 pb-14 space-y-6">
-      <div className="flex items-center justify-between">
+      <div>
         <Link href="/gift/new" className="text-sm font-semibold text-ink/60 hover:text-ink">
           ← Change my gift
         </Link>
-        <p className="text-sm font-semibold text-ink/60">Checkout</p>
       </div>
-      <h1 className="font-display text-4xl font-semibold">Checkout</h1>
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl font-semibold">Who is it for?</h2>

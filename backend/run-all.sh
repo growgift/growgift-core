@@ -14,6 +14,13 @@ else
 fi
 export ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
 
+# Development only: keep one token signing key, so a restart does not sign everyone out. Without a key
+# Identity invents a new one on every start. The file is git-ignored; never use it outside your machine.
+if [ "$ASPNETCORE_ENVIRONMENT" = "Development" ] && [ -z "$GG_JWT_PRIVATE_KEY_PEM" ]; then
+  [ -s ./dev-jwt-key.pem ] || (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ./dev-jwt-key.pem 2>/dev/null)
+  if [ -s ./dev-jwt-key.pem ]; then export GG_JWT_PRIVATE_KEY_PEM="$(cat ./dev-jwt-key.pem)"; fi
+fi
+
 mkdir -p logs
 
 # Stop anything left over from a previous run so files and ports are free.
@@ -22,7 +29,10 @@ pkill -f "GrowGift\.(Identity|Catalog|Gifting|Brokerage|Family|Fulfillment|Notif
 sleep 1
 
 echo "Building once..."
-dotnet build GrowGift.sln --nologo -v q || { echo "Build failed. Fix the errors above, then run again."; exit 1; }
+# Project by project: GrowGift.sln has no build configurations, so building it compiles nothing.
+for project in src/Services/*/* src/Gateway/*; do
+  dotnet build "$project" --nologo -v q || { echo "Build failed. Fix the errors above, then run again."; exit 1; }
+done
 
 run() { # name project port
   dotnet run --no-build --project "$2" --urls "http://localhost:$3" > "logs/$1.log" 2>&1 &

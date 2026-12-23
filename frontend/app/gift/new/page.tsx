@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PhotoSlot } from "@/components/PhotoSlot";
 import { collections, findCollection, type Company } from "@/lib/collections";
@@ -87,9 +88,18 @@ function GiftBuilder() {
 
   return (
     <div className={`mx-auto px-5 pt-3 pb-8 ${step === 1 && mode === "screener" ? "max-w-5xl" : step === 2 ? "max-w-2xl" : "max-w-4xl"}`}>
-      <p className="mb-2 text-right text-xs font-semibold uppercase tracking-wider text-ink/60" aria-live="polite">
-        Step {step + 1} of {STEP_COUNT}
-      </p>
+      <div className="mb-2 flex items-center justify-between">
+        {step === 0 ? (
+          <Link href="/" className="text-sm font-semibold text-ink/60 hover:text-ink">
+            ← Back
+          </Link>
+        ) : (
+          <span />
+        )}
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink/60" aria-live="polite">
+          Step {step + 1} of {STEP_COUNT}
+        </p>
+      </div>
 
       {/* ---------- Step 1: type of gift (fits one screen, selected inside the card) ---------- */}
       {step === 0 && (
@@ -246,7 +256,7 @@ function GiftBuilder() {
         </section>
       )}
 
-      {/* ---------- Navigation: no Back on the first step; selecting happens inside the cards ---------- */}
+      {/* ---------- Navigation: the first step's Back is at the top; selecting happens inside the cards ---------- */}
       {step > 0 && (
         <div className="mt-6 flex items-center justify-between">
           <button onClick={back} className={btnLight}>

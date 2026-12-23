@@ -105,6 +105,7 @@ function Kyc() {
             {busy ? "Verifying…" : "🛠 Simulate verification (dev only)"}
           </button>
         )}
+        {error && <p className="text-sm text-red-700">{error}</p>}
         <p>
           <a href={then} className="text-sm font-semibold text-bronze hover:underline">
             Back

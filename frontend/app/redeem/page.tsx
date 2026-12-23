@@ -221,9 +221,16 @@ function RedeemForm() {
     setError(null);
     setGate(null);
     savePending(code); // keep the gift available whatever happens next
+    // Development only: "approved" but still needing the check means the account was simulated, so the claim
+    // may go ahead when no real brokerage account can be linked. Nothing is bought for a simulated account.
+    const devSimulated = process.env.NODE_ENV !== "production" && session.kycApproved;
     try {
       const { decision } = await api.resolveExistingAccount();
       const action = actionFor(decision);
+      if (devSimulated && action.kind !== "proceed") {
+        await claim(beneficiaryChildId);
+        return;
+      }
       if (action.kind === "onboard") {
         router.push(`/kyc?then=${encodeURIComponent(REDEEM_RESUME_PATH)}`);
         return;

@@ -65,16 +65,16 @@ public static class IdentityEndpoints
             var verificationUrl = $"{webBase}/verify-email?token={token}";
 
             // Email it through Notifications (SendGrid). A failure here must not
-            // lose the account: the user can still sign in, and in Development
-            // we fall back to returning the link so testing isn't blocked.
+            // lose the account: the user can still sign in.
             var emailSent = false;
             try
             {
                 var res = await httpFactory.CreateClient("notifications").PostAsJsonAsync(
                     "/internal/v1/notifications/verify-email",
                     new { email = user.Value.Email, verificationUrl }, ct);
-                emailSent = res.IsSuccessStatusCode;
-                if (!emailSent)
+                if (res.IsSuccessStatusCode)
+                    emailSent = (await res.Content.ReadFromJsonAsync<EmailDelivery>(ct))?.Delivered ?? false;
+                else
                     logger.LogWarning("Verification email for {UserId} was not sent: {Status}", user.Value.Id, res.StatusCode);
             }
             catch (Exception ex)
@@ -82,15 +82,23 @@ public static class IdentityEndpoints
                 logger.LogWarning(ex, "Verification email for {UserId} could not be sent", user.Value.Id);
             }
 
+            // DEVELOPMENT ONLY: with no real email there is no link to click, so
+            // verify the account now. Never happens outside Development.
             var isDev = app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment();
+            var verificationSkipped = isDev && !emailSent && user.Value.VerifyEmail(tokenHash).IsSuccess;
+            if (verificationSkipped)
+                await db.SaveChangesAsync(ct);
+
             return Results.Created($"/api/v1/users/{user.Value.Id}", new
             {
                 userId = user.Value.Id,
                 message = emailSent
                     ? "Account created. Check your email for a verification link."
-                    : "Account created, but we couldn't send the verification email just now.",
+                    : verificationSkipped
+                        ? "Account created. Email verification was skipped (development)."
+                        : "Account created, but we couldn't send the verification email just now.",
                 emailSent,
-                devVerificationUrl = (isDev && !emailSent) ? verificationUrl : null
+                verificationSkipped
             });
         });
 
@@ -159,11 +167,14 @@ public static class IdentityEndpoints
                 var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
                 var user = await db.Users.FirstAsync(u => u.Id == userId, ct);
 
-                if (user.Kyc == KycStatus.NotStarted) user.StartKyc($"dev-inquiry-{userId}");
-                var completed = user.CompleteKyc("approved", $"VT-DEV-{userId.ToString()[..8].ToUpperInvariant()}");
-                if (completed.IsFailure) return Results.Conflict(new { error = new { code = completed.Error.Code, message = completed.Error.Message } });
-
-                await db.SaveChangesAsync(ct);
+                // Pressing the button again on an already simulated account just re-issues the token.
+                if (!(user.Kyc == KycStatus.Approved && User.IsSimulatedAccount(user.ViewTradeAccountRef)))
+                {
+                    if (user.Kyc == KycStatus.NotStarted) user.StartKyc($"dev-inquiry-{userId}");
+                    var completed = user.CompleteKyc("approved", $"VT-DEV-{userId.ToString()[..8].ToUpperInvariant()}");
+                    if (completed.IsFailure) return Results.Conflict(new { error = new { code = completed.Error.Code, message = completed.Error.Message } });
+                    await db.SaveChangesAsync(ct);
+                }
                 // Fresh token so the new kyc_status / viewtrade_account claims apply immediately.
                 return Results.Ok(new { accessToken = await tokens.IssueAccessTokenAsync(user, db, ct), expiresInSeconds = 900 });
             }).RequireAuthorization();
@@ -368,6 +379,7 @@ public static class IdentityEndpoints
 
     public sealed record RegisterRequest(string Email, string Password, string? Role, ShippingAddressDto? ShippingAddress);
     public sealed record VerifyEmailRequest(string Token);
+    private sealed record EmailDelivery(bool Delivered);
     public sealed record LoginRequest(string Email, string Password, string? TotpCode);
     public sealed record PersonaWebhook(string InquiryRef, string Outcome, string? ViewTradeAccountRef);
 }

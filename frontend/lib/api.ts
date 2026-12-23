@@ -394,7 +394,7 @@ export const api = {
     dateOfBirth?: string;
     shippingAddress?: ShippingAddress;
   }) {
-    return request<{ userId: string; message: string; devVerificationUrl: string | null; emailSent?: boolean }>("/auth/register", {
+    return request<{ userId: string; message: string; emailSent?: boolean; verificationSkipped?: boolean }>("/auth/register", {
       method: "POST",
       body: JSON.stringify(input),
     });

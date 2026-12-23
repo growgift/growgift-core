@@ -263,8 +263,10 @@ app.MapPost("/internal/v1/notifications/verify-email", async (
         return Results.Problem(statusCode: 502, detail: "Email provider rejected the request.");
     }
 
-    logger.LogInformation("Sent verification email to {Email}", body.Email);
-    return Results.Ok();
+    // Tell Identity whether a real email went out: in Log mode it did not.
+    var delivered = emailMode.Equals("SendGrid", StringComparison.OrdinalIgnoreCase);
+    logger.LogInformation("Handled verification email to {Email} (delivered: {Delivered})", body.Email, delivered);
+    return Results.Ok(new { delivered });
 });
 
 // Courier progress emails (Fulfillment → here). One endpoint, four kinds; Fulfillment sends each kind at most once

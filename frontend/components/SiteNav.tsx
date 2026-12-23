@@ -132,6 +132,15 @@ export function SiteNav() {
                 {i.label}
               </Link>
             ))}
+            {isAccount && (
+              <button
+                onClick={signOut}
+                role="menuitem"
+                className="block w-full border-t border-ink/10 px-4 py-2 text-left font-semibold hover:bg-sand-soft"
+              >
+                Sign out
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -199,6 +208,11 @@ export function SiteNav() {
                   {i.label}
                 </Link>
               ))}
+              {m.label === ACCOUNT_MENU_LABEL && (
+                <button onClick={signOut} className="block w-full py-1.5 text-left font-semibold">
+                  Sign out
+                </button>
+              )}
             </div>
           ))}
         </nav>

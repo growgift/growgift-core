@@ -40,7 +40,7 @@ function Signup() {
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ devLink: string | null; emailSent: boolean } | null>(null);
+  const [done, setDone] = useState<{ verificationSkipped: boolean; emailSent: boolean } | null>(null);
 
   const errors = validateSignup({ firstName, familyName, email, phone, dateOfBirth, password });
   const valid = Object.keys(errors).length === 0;
@@ -70,7 +70,7 @@ function Signup() {
       // on the next screen, then continues to wherever they were headed. Clear any token left over from an
       // earlier session so they really do start signed out.
       api.clearSession();
-      setDone({ devLink: created.devVerificationUrl, emailSent: created.emailSent ?? true });
+      setDone({ verificationSkipped: created.verificationSkipped ?? false, emailSent: created.emailSent ?? true });
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 409
@@ -109,6 +109,8 @@ function Signup() {
               We&apos;ve sent a verification link to <span className="font-semibold text-ink">{email}</span>.
               Click it to confirm it&apos;s really you.
             </>
+          ) : done.verificationSkipped ? (
+            <>Email verification is skipped in development, so your account is ready.</>
           ) : (
             <>We couldn&apos;t send a verification email to {email} just now — you can still sign in.</>
           )}{" "}
@@ -116,14 +118,6 @@ function Signup() {
           {then.startsWith("/checkout") ? " to finish your gift" : isRedeemPath(then) ? " and get back to your gift" : ""}.
           {role !== "buyer" && " You'll then add a card to finish signing up. Nothing is charged for the first 3 months."}
         </p>
-        {done.devLink && (
-          <p className="rounded-xl bg-sand/40 border-[1.5px] border-dashed border-sand-deep px-4 py-3 text-xs">
-            🛠 Dev mode — the verification email couldn&apos;t be sent (is Notifications running with a valid SENDGRID_API_KEY?). Use this link instead:{" "}
-            <Link href={done.devLink} className="font-mono font-semibold underline break-all">
-              verify now
-            </Link>
-          </p>
-        )}
         <button
           onClick={() => router.push(buildLoginUrl(continueHref))}
           className="rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"

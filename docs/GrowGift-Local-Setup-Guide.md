@@ -134,7 +134,7 @@ Replace every `<...>` and `xxxx` with **your own test or sandbox value**. Never 
 | `VIEWTRADE_API_SECRET` | `<your sandbox API secret>` | Brokerage | **Yes** |
 | `VIEWTRADE_FIRM_ID` | `<your firm id>` | Brokerage | Account-specific |
 | `VIEWTRADE_BRANCH_ID` | `<your branch id>` | Brokerage | Account-specific |
-| `Email__Mode` | `Log` (default) or `SendGrid` | `Log` sends no e-mail: each send is logged (recipient and subject) and the account-verification link is printed in the Notifications console. `SendGrid` sends for real | No |
+| `Email__Mode` | `Log` (default) or `SendGrid` | `Log` sends no e-mail: each send is logged (recipient and subject) and the account-verification link is printed in the Notifications console. In Development, new accounts are also marked verified at sign-up, because no e-mail reaches them. `SendGrid` sends for real | No |
 | `SENDGRID_API_KEY` | `SG.xxxx` | E-mail, only when `Email__Mode=SendGrid` | Only in SendGrid mode |
 | `SendGrid__FromAddress` | `no-reply@your-domain.example` | E-mail sender address | No |
 | `SHIPPIT_API_KEY` | `<your staging key>` | Shipping (**staging only**). `SHIPPIT_API_SECRET` is also accepted. | **Yes** |
