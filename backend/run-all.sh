@@ -29,10 +29,7 @@ pkill -f "GrowGift\.(Identity|Catalog|Gifting|Brokerage|Family|Fulfillment|Notif
 sleep 1
 
 echo "Building once..."
-# Project by project: GrowGift.sln has no build configurations, so building it compiles nothing.
-for project in src/Services/*/* src/Gateway/*; do
-  dotnet build "$project" --nologo -v q || { echo "Build failed. Fix the errors above, then run again."; exit 1; }
-done
+dotnet build GrowGift.sln --nologo -v q || { echo "Build failed. Fix the errors above, then run again."; exit 1; }
 
 run() { # name project port
   dotnet run --no-build --project "$2" --urls "http://localhost:$3" > "logs/$1.log" 2>&1 &
