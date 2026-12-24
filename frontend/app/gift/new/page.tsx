@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PhotoSlot } from "@/components/PhotoSlot";
@@ -18,6 +18,7 @@ import {
   isValidAmount,
   type GiftMethod,
 } from "@/lib/giftPricing";
+import { NO_PRICES, formatPrice, loadPrices, shareEstimate, type PriceFeed } from "@/lib/prices";
 import { US_ONLY_NOTE, filterRows, screenerRows, type ScreenerQuery } from "@/lib/screener";
 
 // Three steps: 1 type of gift, 2 the share (by interest or with the screener), 3 the amount.
@@ -57,6 +58,13 @@ function GiftBuilder() {
   const [share, setShare] = useState<Company | null>(null);
   const [amount, setAmount] = useState<number>(DEFAULT_AMOUNT);
   const [customAmount, setCustomAmount] = useState("");
+
+  const [feed, setFeed] = useState<PriceFeed>(NO_PRICES);
+  useEffect(() => {
+    loadPrices(screenerRows().map((r) => r.symbol))
+      .then(setFeed)
+      .catch(() => setFeed(NO_PRICES)); // no price is better than a wrong one
+  }, []);
 
   const effectiveAmount = customAmount ? Number(customAmount) : amount;
   const amountValid = isValidAmount(effectiveAmount);
@@ -188,11 +196,11 @@ function GiftBuilder() {
 
       {/* ---------- Step 2b: by interest ---------- */}
       {step === 1 && mode === "interests" && (
-        <InterestsPicker slug={collectionSlug} onSlug={setCollectionSlug} onSelect={chooseShare} />
+        <InterestsPicker feed={feed} slug={collectionSlug} onSlug={setCollectionSlug} onSelect={chooseShare} />
       )}
 
       {/* ---------- Step 2c: screener ---------- */}
-      {step === 1 && mode === "screener" && <Screener onSelect={chooseShare} />}
+      {step === 1 && mode === "screener" && <Screener feed={feed} onSelect={chooseShare} />}
 
       {/* ---------- Step 3: amount ---------- */}
       {step === 2 && breakdown && deliveryMethod && share && (
@@ -245,6 +253,13 @@ function GiftBuilder() {
                 Includes ${amountValid ? effectiveAmount : MIN_AMOUNT} of shares
                 {!physical && ` plus a $${breakdown.fee} service fee`}
               </p>
+              {amountValid && shareEstimate(effectiveAmount, feed.prices[share.symbol]) && (
+                <p className="text-sm text-ink/60">
+                  About {shareEstimate(effectiveAmount, feed.prices[share.symbol])} at{" "}
+                  {formatPrice(feed.prices[share.symbol])} per share
+                  <PriceNote feed={feed} />
+                </p>
+              )}
             </div>
             <p className="font-semibold">
               Total payable: <span className="font-mono">${(amountValid ? breakdown.total : giftBreakdown(deliveryMethod, MIN_AMOUNT).total).toFixed(2)} {CURRENCY}</span>
@@ -277,13 +292,26 @@ function GiftBuilder() {
   );
 }
 
-function ShareCard({ co, onSelect }: { co: Company; onSelect: (c: Company) => void }) {
+/** Says where the figures come from: sample, or the date they were taken. */
+function PriceNote({ feed }: { feed: PriceFeed }) {
+  if (feed.sample) return <span className="font-semibold text-bronze"> (sample price)</span>;
+  return feed.asAt ? <span> (as at {new Date(feed.asAt).toLocaleDateString("en-AU")})</span> : null;
+}
+
+function ShareCard({ co, feed, onSelect }: { co: Company; feed: PriceFeed; onSelect: (c: Company) => void }) {
+  const price = feed.prices[co.symbol];
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-ink/15 bg-white p-4 w-full sm:w-[calc(33.333%-0.75rem)] min-w-[220px]">
       <div>
         <p className="font-mono text-xs text-bronze">{co.symbol}</p>
         <p className="font-display text-xl">{co.name}</p>
         <p className="text-[13px] text-ink/65 mt-1">{co.blurb}</p>
+        {price !== undefined && (
+          <p className="mt-2 text-sm">
+            <span className="font-mono font-semibold">≈ {formatPrice(price)}</span> per share
+            <PriceNote feed={feed} />
+          </p>
+        )}
       </div>
       <button onClick={() => onSelect(co)} className={`${btnDark} mt-3 w-full`} aria-label={`Select ${co.name} share`}>
         Select Share
@@ -292,7 +320,7 @@ function ShareCard({ co, onSelect }: { co: Company; onSelect: (c: Company) => vo
   );
 }
 
-function InterestsPicker({ slug, onSlug, onSelect }: { slug: string; onSlug: (s: string) => void; onSelect: (c: Company) => void }) {
+function InterestsPicker({ feed, slug, onSlug, onSelect }: { feed: PriceFeed; slug: string; onSlug: (s: string) => void; onSelect: (c: Company) => void }) {
   const active = findCollection(slug);
   return (
     <section className="space-y-5">
@@ -317,7 +345,7 @@ function InterestsPicker({ slug, onSlug, onSelect }: { slug: string; onSlug: (s:
       </div>
       <div className="flex flex-wrap justify-center gap-4">
         {active.companies.map((co) => (
-          <ShareCard key={co.symbol} co={co} onSelect={onSelect} />
+          <ShareCard key={co.symbol} co={co} feed={feed} onSelect={onSelect} />
         ))}
       </div>
       <p className="text-center text-xs text-ink/60">Curated for young investors. {US_ONLY_NOTE}</p>
@@ -325,7 +353,8 @@ function InterestsPicker({ slug, onSlug, onSelect }: { slug: string; onSlug: (s:
   );
 }
 
-function Screener({ onSelect }: { onSelect: (c: Company) => void }) {
+function Screener({ feed, onSelect }: { feed: PriceFeed; onSelect: (c: Company) => void }) {
+  const priced = Object.keys(feed.prices).length > 0;
   const rows = useMemo(() => screenerRows(), []);
   const [q, setQ] = useState<ScreenerQuery>({ text: "", category: "All", kind: "All", sort: "name" });
   const shown = filterRows(rows, q);
@@ -372,6 +401,7 @@ function Screener({ onSelect }: { onSelect: (c: Company) => void }) {
               <th className="px-4 py-2">Name &amp; hook</th>
               <th className="px-4 py-2 hidden sm:table-cell">Category</th>
               <th className="px-4 py-2 hidden sm:table-cell">Type</th>
+              {priced && <th className="px-4 py-2 text-right">Price per share</th>}
               <th className="px-4 py-2" />
             </tr>
           </thead>
@@ -385,6 +415,11 @@ function Screener({ onSelect }: { onSelect: (c: Company) => void }) {
                 </td>
                 <td className="px-4 py-2 hidden sm:table-cell text-ink/70">{r.category}</td>
                 <td className="px-4 py-2 hidden sm:table-cell text-ink/70">{r.kind}</td>
+                {priced && (
+                  <td className="px-4 py-2 text-right font-mono whitespace-nowrap">
+                    {feed.prices[r.symbol] === undefined ? "—" : `≈ ${formatPrice(feed.prices[r.symbol])}`}
+                  </td>
+                )}
                 <td className="px-4 py-2 text-right">
                   <button onClick={() => onSelect({ symbol: r.symbol, name: r.name, blurb: r.hook })} className={btnDark} aria-label={`Select ${r.name} share`}>
                     Select Share
@@ -394,7 +429,7 @@ function Screener({ onSelect }: { onSelect: (c: Company) => void }) {
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-ink/60">
+                <td colSpan={priced ? 6 : 5} className="px-4 py-8 text-center text-ink/60">
                   Nothing matches. Try a different search or clear the filters.
                 </td>
               </tr>
@@ -403,7 +438,13 @@ function Screener({ onSelect }: { onSelect: (c: Company) => void }) {
         </table>
       </div>
       <p className="text-xs text-ink/60">
-        Showing {shown.length} of {rows.length} vetted shares and ETFs. {US_ONLY_NOTE} Live prices and performance are not shown yet.
+        Showing {shown.length} of {rows.length} vetted shares and ETFs. {US_ONLY_NOTE}{" "}
+        {feed.sample
+          ? "Prices shown are made-up samples for testing, not market data."
+          : priced
+            ? `Prices are approximate${feed.asAt ? `, as at ${new Date(feed.asAt).toLocaleDateString("en-AU")}` : ""}.`
+            : "Prices are not shown yet."}{" "}
+        Performance is not shown.
       </p>
     </section>
   );

@@ -1,6 +1,6 @@
 // The "find the perfect share" screener: search, filter and sort over our curated catalogue.
-// There is no live market-data feed yet, so there are deliberately no price or performance columns:
-// we never show figures we cannot source.
+// There is no market-data feed yet: prices come from lib/prices.ts (labelled samples in development, nothing in
+// production), and there are no performance columns. We never present figures we cannot source as real.
 
 import { collections } from "./collections.ts";
 
