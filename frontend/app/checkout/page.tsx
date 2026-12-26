@@ -28,6 +28,18 @@ export default function CheckoutPage() {
 
   const physical = draft?.deliveryMethod === "Physical";
 
+  // Suggest the buyer's own name as the "from" name, once.
+  useEffect(() => {
+    if (!signedIn) return;
+    api
+      .me()
+      .then((me) => {
+        const name = me.shippingAddress?.fullName;
+        if (name) setDraft((d) => (d && d.giverName === undefined ? { ...d, giverName: name.slice(0, 60) } : d));
+      })
+      .catch(() => {});
+  }, [signedIn]);
+
   // Once signed in, load the saved delivery address (if any) so it only has to be typed once.
   useEffect(() => {
     if (!signedIn || !physical) return;
@@ -81,6 +93,7 @@ export default function CheckoutPage() {
   const recipientName = draft.recipientName ?? "";
   const recipientEmail = draft.recipientEmail ?? "";
   const message = draft.message ?? "";
+  const giverName = draft.giverName ?? "";
   const emailOk = /^\S+@\S+\.\S+$/.test(recipientEmail.trim());
   const detailsOk = recipientName.trim().length > 0 && (physical || emailOk);
   // Postage is only added once a delivery address is known (saved, or complete and about to be saved by Pay).
@@ -121,6 +134,7 @@ export default function CheckoutPage() {
         recipientName: recipientName.trim(),
         recipientEmail: physical ? null : recipientEmail.trim(),
         message: message.trim(),
+        giverName: giverName.trim(),
         boxSku,
       });
       let attempt = getAttempt(sessionStorage, fp, () => crypto.randomUUID());
@@ -131,6 +145,7 @@ export default function CheckoutPage() {
           currency: CURRENCY,
           recipientName: recipientName.trim(),
           message: message.trim(),
+          giverName: giverName.trim(),
           deliveryMethod: draft.deliveryMethod,
           boxSku: boxSku ?? undefined,
           recipientEmail: physical ? undefined : recipientEmail.trim(),
@@ -209,6 +224,10 @@ export default function CheckoutPage() {
           </label>
         )}
         <label className="block">
+          <span className="text-sm font-bold">Your name (shown as who the gift is from)</span>
+          <input value={giverName} onChange={(e) => update({ giverName: e.target.value })} maxLength={60} className={inputCls} placeholder="Grandpa Joe" />
+        </label>
+        <label className="block">
           <span className="text-sm font-bold">Gift message {physical ? "(printed on the greeting card)" : "(included in the email)"}</span>
           <textarea value={message} onChange={(e) => update({ message: e.target.value })} maxLength={140} rows={2} className={inputCls} placeholder="Happy birthday! You now own a piece of a company you love." />
         </label>
@@ -229,7 +248,6 @@ export default function CheckoutPage() {
         </section>
       ) : (
         <>
-          {priceBox}
                 {physical && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
@@ -283,6 +301,7 @@ export default function CheckoutPage() {
               {error}
             </p>
           )}
+          {priceBox}
           <button
             onClick={pay}
             disabled={busy || !detailsOk || !addressReady}

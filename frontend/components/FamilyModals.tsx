@@ -5,6 +5,7 @@
 // including the one-time login-code screen shown right after creation.
 
 import { useState } from "react";
+import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -36,6 +37,9 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
   const [error, setError] = useState<string | null>(null);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
 
+  // 18 and over is not a child profile: they need an account of their own.
+  const adult = !!dob && new Date(dob) <= new Date(new Date().setFullYear(new Date().getFullYear() - 18));
+
   async function submit() {
     setBusy(true);
     setError(null);
@@ -63,7 +67,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
         </div>
         <p className="text-sm text-ink/70">
           {name} signs in at the kids&apos; login page with this code and the PIN you just set. Nothing else —
-          no email needed.
+          no email needed. You can find this code again any time on the My family page.
         </p>
         <button
           onClick={onClose}
@@ -109,13 +113,21 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
         />
         <span className="text-xs text-ink/50">They&apos;ll use this with a login code (shown next) to sign in — read-only, no email needed.</span>
       </label>
+      {adult && (
+        <p className="text-sm text-red-700">
+          Anyone 18 or over needs their own account.{" "}
+          <Link href="/signup" className="font-semibold underline">
+            Create an account
+          </Link>
+        </p>
+      )}
       {error && <p className="text-sm text-red-700">{error}</p>}
       <button
         onClick={submit}
-        disabled={!name || !dob || pin.length < 4 || busy}
+        disabled={!name || !dob || adult || pin.length < 4 || busy}
         className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition"
       >
-        {busy ? "Adding…" : "Open their three jars"}
+        {busy ? "Adding…" : "Register the kids profile"}
       </button>
     </Modal>
   );

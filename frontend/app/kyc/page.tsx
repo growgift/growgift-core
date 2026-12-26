@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { parseSession, useRequireAuth } from "@/lib/auth";
@@ -129,48 +130,32 @@ function Kyc() {
   }
 
   return (
-    <div className="mx-auto max-w-xl px-5 py-16 space-y-8">
+    <div className="mx-auto max-w-xl px-5 py-16 space-y-6">
       <div className="text-center space-y-2">
         <h1 className="font-display text-5xl font-semibold">Verify your identity</h1>
         <p className="text-ink/70 max-w-md mx-auto">
-          You&apos;re about to own real securities, so Australian law asks us to check who you are —
-          once, and it takes about two minutes.
+          To claim your gift and own real securities, Australian law asks us to check who you are — it takes
+          about two minutes.
         </p>
       </div>
 
-      <ol className="space-y-3">
-        {[
-          ["📄", "Have your photo ID ready", "Passport, driver licence, or national ID"],
-          ["🤳", "Take a quick selfie", "Matched against your ID automatically"],
-          ["🏦", "We open your brokerage account", "A fully disclosed account in your own name"],
-        ].map(([emoji, title, sub]) => (
-          <li
-            key={title as string}
-            className="flex gap-4 items-center rounded-2xl bg-white border-[1.5px] border-ink/15 px-5 py-4"
-          >
-            <span className="text-2xl">{emoji}</span>
-            <div>
-              <p className="font-semibold text-sm">{title}</p>
-              <p className="text-xs text-ink/60">{sub}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <div className="flex items-center gap-4 rounded-2xl border-[1.5px] border-ink/15 bg-sand-soft px-5 py-4">
+        <span aria-hidden="true" className="text-2xl">📄</span>
+        <div>
+          <p className="font-semibold text-sm">Have your photo ID ready</p>
+          <p className="text-xs text-ink/60">Passport, driver licence, or national ID</p>
+        </div>
+      </div>
 
-      <div className="ticket p-6 space-y-4 text-center">
-        <p className="text-sm text-ink/70">
-          This opens a real brokerage account with <span className="font-semibold">ViewTrade</span>,
-          our brokerage partner — it takes about 5–10 minutes and covers your details, a quick
-          suitability questionnaire, and a photo of your ID.
-        </p>
-        <button
-          onClick={() => router.push(`/onboarding?then=${encodeURIComponent(then)}`)}
-          className="w-full rounded-full bg-ink text-canvas py-3 font-semibold hover:bg-brand-deep transition"
-        >
-          Start your brokerage application
-        </button>
+      <button
+        onClick={() => router.push(`/onboarding?then=${encodeURIComponent(then)}`)}
+        className="w-full rounded-full bg-ink text-canvas py-3 font-semibold hover:bg-brand-deep transition"
+      >
+        Start your brokerage application
+      </button>
 
-        {/* Development-only shortcut; the backend endpoint does not exist outside Development */}
+      {/* Development-only shortcut; the backend endpoint does not exist outside Development */}
+      {process.env.NODE_ENV !== "production" && (
         <button
           onClick={simulate}
           disabled={busy}
@@ -178,8 +163,15 @@ function Kyc() {
         >
           {busy ? "Verifying…" : "🛠 Simulate verification (dev only)"}
         </button>
-        {error && <p className="text-sm text-red-700">{error}</p>}
-      </div>
+      )}
+      {error && <p className="text-sm text-center text-red-700">{error}</p>}
+
+      <p className="text-center text-xs text-ink/60">
+        🔒 Encrypted &amp; secured. Verified in partnership with accredited financial institutions.
+      </p>
+      <Link href={then} className="inline-block rounded-full border-[1.5px] border-ink/30 px-5 py-2 text-sm font-semibold hover:border-ink">
+        ← Back
+      </Link>
     </div>
   );
 }

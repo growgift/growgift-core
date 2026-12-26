@@ -189,6 +189,7 @@ export const api = {
     currency: string;
     recipientName: string;
     message: string;
+    giverName?: string;
     deliveryMethod: DeliveryMethod;
     boxSku?: string;
     recipientEmail?: string;
@@ -204,6 +205,7 @@ export const api = {
         currency: input.currency,
         recipientName: input.recipientName,
         greetingMessage: input.message || null,
+        giverName: input.giverName || null,
         deliveryMethod: input.deliveryMethod,
         boxSku: input.deliveryMethod === "Physical" ? input.boxSku : null,
         recipientEmail: input.deliveryMethod === "Email" ? input.recipientEmail : null,
@@ -256,6 +258,7 @@ export const api = {
       greetingMessage: string | null;
       recipientName: string;
       status: string;
+      giverName: string | null;
     }>("/gifts/preview", {
       method: "POST",
       body: JSON.stringify(input),

@@ -98,24 +98,9 @@ const steps: { title: string; fields: (Radio | Text | CountrySelect | MultiSelec
       { id: "applicant.primary.name.middle", label: "Middle name (optional)" },
       { id: "applicant.primary.name.last", label: "Last name" },
       { id: "applicant.primary.dob", label: "Date of birth", type: "date" },
-      { id: "applicant.primary.email.personal", label: "Email for ViewTrade communications" },
-      {
-        id: "applicant.primary.phone.type",
-        label: "Which phone number(s) are you providing?",
-        multiOptions: ["Home phone", "Mobile phone"],
-      } as MultiSelect,
-      {
-        id: "applicant.primary.phone.home",
-        label: "Home phone",
-        placeholder: "+61 2 xxxx xxxx",
-        showIf: (_a, multi) => (multi["applicant.primary.phone.type"] ?? []).includes("Home phone"),
-      },
-      {
-        id: "applicant.primary.phone.mobile",
-        label: "Mobile phone",
-        placeholder: "+61 4xx xxx xxx",
-        showIf: (_a, multi) => (multi["applicant.primary.phone.type"] ?? []).includes("Mobile phone"),
-      },
+      { id: "applicant.primary.email.personal", label: "Email address" },
+      // Mobile only: a home phone can't receive a one-time code. The phone type is filled in when saving.
+      { id: "applicant.primary.phone.mobile", label: "Mobile phone", placeholder: "+61 4xx xxx xxx" },
       { id: "applicant.primary.citizenship.country.us", label: "Are you a US citizen?", options: ["Yes", "No"] } as Radio,
       { id: "applicant.primary.citizenship.country", label: "Country of citizenship", kind: "country" } as CountrySelect,
       { id: "applicant.primary.birth-country.country.us", label: "Were you born in the US?", options: ["Yes", "No"] } as Radio,
@@ -261,6 +246,9 @@ const agreements = [
   },
 ];
 
+const EMAIL = "applicant.primary.email.personal";
+const MOBILE = "applicant.primary.phone.mobile";
+
 export default function OnboardingPage() {
   return (
     <Suspense>
@@ -316,6 +304,27 @@ function Onboarding() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [session]);
+
+  // What we already know from sign-up is filled in and shown for checking; "Edit" unlocks it.
+  const [known, setKnown] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!session || loading) return;
+    api
+      .me()
+      .then((me) => {
+        let phone = me.shippingAddress?.phone ?? "";
+        try {
+          phone = phone || (JSON.parse(sessionStorage.getItem("gg_signup_prefill") ?? "{}").phone ?? "");
+        } catch {
+          /* optional */
+        }
+        const found: Record<string, string> = { [EMAIL]: me.email, ...(phone ? { [MOBILE]: phone } : {}) };
+        setKnown(found);
+        setAnswers((a) => ({ ...a, ...Object.fromEntries(Object.entries(found).filter(([id]) => !a[id])) }));
+      })
+      .catch(() => {});
+  }, [session, loading]);
 
   // Fetched once and reused across all four country-type fields below.
   useEffect(() => {
@@ -373,6 +382,8 @@ function Onboarding() {
         .filter((f): f is MultiSelect => "multiOptions" in f)
         .filter((f) => (!f.showIf || f.showIf(answers, multiAnswers)) && (multiAnswers[f.id]?.length ?? 0) > 0)
         .map((f) => ({ systemIdentifier: f.id, values: multiAnswers[f.id] }));
+
+      if (step === 0 && answers[MOBILE]) currentMulti.push({ systemIdentifier: "applicant.primary.phone.type", values: ["Mobile phone"] });
 
       if (current.length) await api.saveOnboardingAnswers(current);
       if (currentMulti.length) await api.saveOnboardingAnswers(currentMulti);
@@ -460,6 +471,11 @@ function Onboarding() {
         <h1 className="font-display text-4xl font-semibold">
           {isReview ? "Documents & signature" : steps[step].title}
         </h1>
+        {step === 0 && (
+          <p className="mt-2 text-sm text-ink/70">
+            These details are about you, the adult who holds the account, not your child.
+          </p>
+        )}
       </div>
 
       {error && (
@@ -519,6 +535,16 @@ function Onboarding() {
                       {opt}
                     </button>
                   ))}
+                </div>
+              </div>
+            ) : known[f.id] && answers[f.id] === known[f.id] && !editing.has(f.id) ? (
+              <div key={f.id}>
+                <p className="text-sm font-bold">{f.label}</p>
+                <div className="mt-1 flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-ink/15 bg-sand-soft px-4 py-3 text-sm">
+                  <span className="break-all">{answers[f.id]}</span>
+                  <button onClick={() => setEditing((s) => new Set(s).add(f.id))} className="font-bold text-bronze hover:underline">
+                    Edit
+                  </button>
                 </div>
               </div>
             ) : "kind" in f && f.kind === "country" ? (

@@ -269,6 +269,36 @@ app.MapPost("/internal/v1/notifications/verify-email", async (
     return Results.Ok(new { delivered });
 });
 
+// The buyer's "your gift was claimed" email, sent by Gifting after a successful redemption.
+app.MapPost("/internal/v1/notifications/gift-claimed", async (
+    GiftClaimedRequest body, ISendGridClient sendGrid, IConfiguration config, ILogger<Program> logger, CancellationToken ct) =>
+{
+    var fromEmail = config["SendGrid:FromAddress"] ?? "gifts@growgift.com.au";
+    var fromName = config["SendGrid:FromName"] ?? "GrowGift";
+    var who = body.RecipientName ?? "Your recipient";
+    var text = $"{who} has claimed your gift of {body.Symbol} shares. Thank you for giving a share of the future.";
+
+    var message = MailHelper.CreateSingleEmail(
+        from: new EmailAddress(fromEmail, fromName),
+        to: new EmailAddress(body.BuyerEmail),
+        subject: "Your GrowGift gift has been claimed",
+        plainTextContent: $"{text}\n\n— GrowGift",
+        htmlContent: $"""
+            <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+              {GrowGiftWordmarkHtml}
+              <p>{System.Net.WebUtility.HtmlEncode(text)}</p>
+            </div>
+            """);
+
+    var response = await sendGrid.SendEmailAsync(message, ct);
+    if ((int)response.StatusCode >= 400)
+    {
+        logger.LogError("SendGrid rejected a claim email: {Status}", response.StatusCode);
+        return Results.Problem(statusCode: 502, detail: "Email provider rejected the request.");
+    }
+    return Results.Ok();
+});
+
 // Courier progress emails (Fulfillment → here). One endpoint, four kinds; Fulfillment sends each kind at most once
 // per shipment and passes a stable idempotency key, which this service also de-duplicates for a day so a
 // retried call after a timeout can't double-send. (In-process cache: fine for one instance; use a shared store
@@ -342,6 +372,8 @@ public sealed record GiftOrderReceiptRequest(
 public sealed record GiftArrivedRequest(
     Guid OrderId, string RecipientEmail, string Symbol, decimal Amount, string Currency, string RedemptionCode,
     string? GreetingMessage);
+
+public sealed record GiftClaimedRequest(string BuyerEmail, string? RecipientName, string Symbol);
 
 public sealed record VerifyEmailRequest(string Email, string VerificationUrl);
 

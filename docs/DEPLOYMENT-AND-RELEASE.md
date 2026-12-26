@@ -84,6 +84,7 @@ All values come from the environment. None are committed.
 | Variable | Service | Secret | Notes |
 |---|---|---|---|
 | `ASPNETCORE_ENVIRONMENT` | all | No | `Production` in prod |
+| `Auth__SkipEmailVerification` | Identity | No | **Test servers only.** `true` marks accounts verified when no e-mail is delivered, and existing accounts at their next sign-in. Anyone can then claim any e-mail address, so use it only with sandbox brokerage keys. Never set it in production |
 | `GG_JWT_PRIVATE_KEY_PEM` | Identity | **Yes** | Must be set so tokens survive restarts; rotate with a planned key overlap |
 | `GG_CODE_PEPPER`, `GG_CODE_PEPPER_PREVIOUS` | Gifting | **Yes** | Long random value in production; the previous value is used only during rotation |
 | `INTERNAL_SERVICE_KEY` | Identity, Fulfillment, callers | **Yes** | Service-to-service calls |

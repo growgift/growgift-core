@@ -8,7 +8,7 @@ namespace GrowGift.Gifting.Application.Queries;
 
 public sealed record GiftPreviewDto(
     string Symbol, decimal Amount, string Currency, string? BoxSku,
-    string? GreetingMessage, string RecipientName, string Status);
+    string? GreetingMessage, string RecipientName, string Status, string? GiverName);
 
 public sealed record PreviewGiftQuery(string Code) : IRequest<Result<GiftPreviewDto>>;
 
@@ -49,6 +49,6 @@ public sealed class PreviewGiftHandler(GiftingDbContext db, ICodeSaltProvider sa
 
         return new GiftPreviewDto(
             order.Symbol, order.PurchaseAmount.Amount, order.PurchaseAmount.Currency, order.BoxSku,
-            order.GreetingMessage, order.RecipientName ?? "you", gift.Status.ToString());
+            order.GreetingMessage, order.RecipientName ?? "you", gift.Status.ToString(), order.GiverName);
     }
 }

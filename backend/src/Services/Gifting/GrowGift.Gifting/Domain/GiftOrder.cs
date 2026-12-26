@@ -69,6 +69,8 @@ public sealed class GiftOrder : AggregateRoot<Guid>
 
     public Guid BuyerId { get; private set; }
     public string BuyerEmail { get; private set; } = default!;
+    /// <summary>The name the buyer wants the recipient to see. Optional.</summary>
+    public string? GiverName { get; private set; }
     public string Symbol { get; private set; } = default!;
     public Money PurchaseAmount { get; private set; } = default!;
     public string? RecipientName { get; private set; }
@@ -108,7 +110,7 @@ public sealed class GiftOrder : AggregateRoot<Guid>
     public static Result<GiftOrder> Create(
         Guid buyerId, string buyerEmail, string symbol, Money amount, string? recipientName, string? greeting,
         string? boxSku, DeliveryMethod deliveryMethod, string? recipientEmail,
-        decimal postalFeeAmount, decimal serviceFeeAmount)
+        decimal postalFeeAmount, decimal serviceFeeAmount, string? giverName = null)
     {
         if (string.IsNullOrWhiteSpace(recipientName) || recipientName.Length > 60)
             return Result.Failure<GiftOrder>(Error.Validation(
@@ -151,6 +153,7 @@ public sealed class GiftOrder : AggregateRoot<Guid>
             RecipientName = recipientName.Trim(),
             RecipientEmail = deliveryMethod == DeliveryMethod.Email ? recipientEmail!.Trim().ToLowerInvariant() : null,
             GreetingMessage = greeting,
+            GiverName = string.IsNullOrWhiteSpace(giverName) ? null : giverName.Trim(),
             DeliveryMethod = deliveryMethod,
             BoxSku = deliveryMethod == DeliveryMethod.Physical ? boxSku : null,
             BoxPrice = deliveryMethod == DeliveryMethod.Physical ? boxPrice : null,

@@ -13,6 +13,7 @@ export type GiftDraft = {
   recipientName?: string;
   recipientEmail?: string;
   message?: string;
+  giverName?: string;
 };
 
 const KEY = "growgift_gift_draft";

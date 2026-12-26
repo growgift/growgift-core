@@ -84,7 +84,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: "How long does a redemption code last?",
-    a: "Each code can be used once and expires 12 months after it is issued.",
+    a: "Each code can be used once and expires 36 months after it is issued.",
   },
   {
     q: "How do children's accounts work?",
@@ -120,7 +120,7 @@ export const TERMS_SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Redemption codes",
     body: [
-      "Each code can be used once and expires 12 months after it is issued. Keep codes private. Anyone with the code can redeem the gift.",
+      "Each code can be used once and expires 36 months after it is issued. Keep codes private. Anyone with the code can redeem the gift.",
     ],
   },
   {

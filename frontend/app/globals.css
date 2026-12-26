@@ -84,3 +84,33 @@ body {
   outline: 3px solid var(--brand-deep);
   outline-offset: 2px;
 }
+
+/* --- Unwrapping celebration (redeem) --- */
+.confetti-piece {
+  position: absolute;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: confetti-fall 1.6s ease-out both;
+}
+
+@keyframes confetti-fall {
+  from { transform: translateY(-160px); opacity: 0; }
+  to { transform: translateY(0); opacity: 0.85; }
+}
+
+@keyframes gift-pop {
+  0% { transform: scale(0.3) rotate(-12deg); }
+  70% { transform: scale(1.2) rotate(6deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+.gift-pop {
+  display: inline-block;
+  animation: gift-pop 0.8s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece,
+  .gift-pop { animation: none; }
+}

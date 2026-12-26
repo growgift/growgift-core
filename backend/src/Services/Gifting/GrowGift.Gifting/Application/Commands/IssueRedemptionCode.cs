@@ -25,7 +25,8 @@ public sealed class IssueRedemptionCodeHandler(
     ICodeSaltProvider salts,
     IEventPublisher publisher) : IRequestHandler<IssueRedemptionCodeCommand, Result<IssuedCode>>
 {
-    private static readonly TimeSpan DefaultValidity = TimeSpan.FromDays(365);
+    // Codes are valid for 36 months from issue (the wording shown to recipients says so).
+    private static TimeSpan DefaultValidity => DateTimeOffset.UtcNow.AddMonths(36) - DateTimeOffset.UtcNow;
 
     public async Task<Result<IssuedCode>> Handle(IssueRedemptionCodeCommand request, CancellationToken ct)
     {

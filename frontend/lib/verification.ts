@@ -14,17 +14,17 @@ export function verificationMessage(backgroundCheck: string | null | undefined, 
     case "documents_required":
       return {
         title: "Identity documents needed",
-        body: "ViewTrade needs to verify your identity documents before opening your account. We couldn't start that just now — please try again shortly.",
+        body: "Our brokerage partner needs to verify your identity documents before opening your account. We couldn't start that just now — please try again shortly.",
       };
     case "needs_review":
       return {
         title: "Application under review",
-        body: "ViewTrade is manually reviewing your application. We'll let you know as soon as there's an update.",
+        body: "Our brokerage partner is manually reviewing your application. We'll let you know as soon as there's an update.",
       };
     default:
       return {
         title: "Application submitted",
-        body: "ViewTrade is reviewing your application. This can take a little while — we'll let you know as soon as it's approved.",
+        body: "Our brokerage partner is reviewing your application. This can take a little while — we'll let you know as soon as it's approved.",
       };
   }
 }

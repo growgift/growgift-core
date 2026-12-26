@@ -141,6 +141,25 @@ if (app.Environment.IsDevelopment())
     }
 }
 
+// Small additive upgrade (same as infra/sql/gifting_review_v4.sql): CreateTables() never alters an existing table.
+using (var upgradeScope = app.Services.CreateScope())
+{
+    try
+    {
+        upgradeScope.ServiceProvider.GetRequiredService<GiftingDbContext>().Database.ExecuteSqlRaw(
+            """
+        ALTER TABLE gifting.gift_orders ADD COLUMN IF NOT EXISTS "GiverName" character varying(60);
+        UPDATE gifting.gifts g SET "ExpiresAtUtc" = o."CreatedAtUtc" + interval '36 months'
+          FROM gifting.gift_orders o
+         WHERE g."OrderId" = o."Id" AND g."Status" = 'Issued' AND g."ExpiresAtUtc" < o."CreatedAtUtc" + interval '36 months';
+        """);
+    }
+    catch (Exception e)
+    {
+        app.Logger.LogError(e, "Database upgrade failed: run infra/sql/gifting_review_v4.sql by hand.");
+    }
+}
+
 // ---------- Security headers ----------
 app.Use(async (ctx, next) =>
 {

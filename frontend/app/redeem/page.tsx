@@ -7,8 +7,10 @@ import { api, ApiError } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
 import { actionFor, needsBrokerageCheck, STATUS_UNAVAILABLE, waitForApproval, type GateAction } from "@/lib/brokerageGate";
 import { AddChildModal } from "@/components/FamilyModals";
+import { Confetti, SpinningText } from "@/components/Celebration";
+import { screenerRows } from "@/lib/screener";
 import { clearPending, loadPending, savePending } from "@/lib/redemption";
-import { buildLoginUrl, buildSignupUrl, REDEEM_RESUME_PATH } from "@/lib/redirects";
+import { buildLoginUrl, REDEEM_RESUME_PATH } from "@/lib/redirects";
 
 // Mirrors backend normalization: uppercase, O→0, I/L→1, strip separators.
 function normalize(raw: string) {
@@ -32,9 +34,15 @@ type Preview = {
   greetingMessage: string | null;
   recipientName: string;
   status: string;
+  giverName: string | null;
 };
 
 type Phase = "code" | "preview" | "recipient" | "done";
+
+const treeCard =
+  "flex w-full items-center gap-4 rounded-2xl border-[1.5px] border-ink/25 px-5 py-4 text-left hover:border-ink transition disabled:opacity-40";
+
+const companyName = (symbol: string) => screenerRows().find((r) => r.symbol === symbol)?.name ?? symbol;
 
 export default function Redeem() {
   return (
@@ -56,10 +64,13 @@ function RedeemForm() {
   const [showAddMember, setShowAddMember] = useState(false);
   const [result, setResult] = useState<{ symbol: string; amount: number; currency: string } | null>(null);
 
-  const code = format(normalize(raw));
+  const typed = normalize(raw);
+  const code = format(typed);
+  const [parentName, setParentName] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => setSignedIn(!!parseSession()), []);
-  const complete = normalize(raw).length >= 14; // GG + 12 chars
+  // 12 characters, with or without the "GG" printed in front of them.
+  const complete = typed.startsWith("GG") ? typed.length >= 14 : typed.length === 12;
 
   // Where the gift code comes from, in order:
   //  1. ?code= — a scanned QR (the QR encodes this URL, see Fulfillment's
@@ -168,6 +179,7 @@ function RedeemForm() {
       }
       const family = await api.getFamily();
       setFamilyChildren(family.children.map((c) => ({ id: c.id, displayName: c.displayName })));
+      api.me().then((me) => setParentName(me.shippingAddress?.fullName ?? null)).catch(() => {});
       setPhase("recipient");
     } catch (e) {
       // Previously silent — fell straight through to KYC/broker onboarding
@@ -313,7 +325,7 @@ function RedeemForm() {
               </span>
               <input
                 autoFocus
-                value={code}
+                value={raw.toUpperCase()}
                 onChange={(e) => {
                   setRaw(e.target.value);
                   setPreview(null);
@@ -322,7 +334,7 @@ function RedeemForm() {
                 spellCheck={false}
                 autoComplete="off"
                 className="mt-2 w-full text-center font-mono text-2xl font-semibold tracking-[0.15em] bg-transparent border-b-2 border-ink/20 focus:border-brand py-2 outline-none"
-                placeholder="GG-____-____-____"
+                placeholder="Type your code"
                 aria-label="Redemption code"
               />
             </label>
@@ -341,40 +353,45 @@ function RedeemForm() {
           </div>
 
           <p className="text-xs text-center text-ink/50">
-            Codes are single-use and expire 12 months after issue. Too many wrong attempts will
-            temporarily lock the code to protect your gift.
+            The redemption code is valid for a single use only and will expire 36 months from the date of issue.
           </p>
         </div>
       )}
 
       {phase === "preview" && preview && (
-        <div className="space-y-6 text-center">
-          <span className="text-6xl">🎁</span>
-          <h1 className="font-display text-5xl font-semibold">Here&apos;s what&apos;s inside</h1>
+        <div className="relative space-y-6 text-center">
+          {preview.status === "Issued" && <Confetti />}
+          <span className="gift-pop relative text-6xl">🎁</span>
+          <h1 className="relative font-display text-5xl font-semibold">
+            {preview.status === "Issued" ? "Here\u2019s what\u2019s inside!" : "Already claimed"}
+          </h1>
 
           {preview.status !== "Issued" ? (
             <div className="ticket p-8 space-y-3">
-              <p className="text-lg font-semibold">This gift has already been claimed.</p>
+              <p className="text-lg font-semibold">This gift can&apos;t be claimed again.</p>
               <p className="text-sm text-ink/60">
-                If that wasn&apos;t you, contact support with the code from your ticket.
+                If it wasn&apos;t you who claimed it, contact support with the code from your ticket.
               </p>
             </div>
           ) : (
             <>
-              <div className="ticket p-8 space-y-3">
-                <p className="text-sm font-bold text-ink/50 uppercase tracking-wide">For {preview.recipientName}</p>
+              <div className="relative rounded-3xl border-2 border-[#D9A441] bg-gradient-to-b from-[#FFF6DC] via-white to-[#FDE9E2] p-8 space-y-2 shadow-card">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink/50">A special gift for</p>
+                <p className="font-display text-3xl font-semibold">{preview.recipientName}</p>
+                {preview.giverName && (
+                  <p className="text-sm font-bold uppercase tracking-wide text-[#B4533A]">From {preview.giverName}</p>
+                )}
+                <p className="gift-pop text-5xl" aria-hidden="true">🌟</p>
                 <p className="text-3xl font-semibold">
-                  ${preview.amount.toFixed(2)} {preview.currency} of {preview.symbol}
+                  ${preview.amount.toFixed(2)} {preview.currency} of <SpinningText text={preview.symbol} />
                 </p>
+                <p className="text-ink/60">{companyName(preview.symbol)} shares</p>
                 {preview.boxSku && <p className="text-sm text-ink/60">Arrives with a {preview.boxSku} gift box</p>}
                 {preview.greetingMessage && (
-                  <p className="mt-3 italic text-ink/70 border-t border-ink/10 pt-3">
+                  <p className="mt-3 font-display text-xl italic text-ink/80 border-t border-[#D9A441]/40 pt-3">
                     &ldquo;{preview.greetingMessage}&rdquo;
                   </p>
                 )}
-                <p className="text-xs text-ink/40 pt-2">
-                  Exact share count is set when you claim it, based on the live price at that moment.
-                </p>
               </div>
 
               {error && <p className="text-sm text-red-700">{error}</p>}
@@ -383,23 +400,10 @@ function RedeemForm() {
                 disabled={busy}
                 className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
               >
-                {busy ? "Claiming…" : "Claim this gift"}
+                {busy ? "Claiming…" : "Claim this gift ✨"}
               </button>
-              {!signedIn && (
-                <p className="text-sm text-ink/70">
-                  New to GrowGift?{" "}
-                  <Link
-                    href={buildSignupUrl({ then: REDEEM_RESUME_PATH, persona: "recipient" })}
-                    onClick={() => savePending(code)}
-                    className="font-semibold text-bronze underline underline-offset-2"
-                  >
-                    Create an account
-                  </Link>
-                </p>
-              )}
               <p className="text-xs text-ink/50">
-                Because you&apos;re about to own real securities, we&apos;ll ask you to sign in and verify your
-                identity first if you haven&apos;t already — takes about two minutes.
+                {preview.giverName ?? "The giver"} will receive an email once you claim your gift.
               </p>
             </>
           )}
@@ -411,46 +415,44 @@ function RedeemForm() {
           <span className="text-6xl">👪</span>
           <h1 className="font-display text-5xl font-semibold">Who&apos;s this for?</h1>
           <p className="text-ink/70">
-            Shares are held in your own account on their behalf until they&apos;re old enough to take over.
+            Shares are held in your account on their behalf until they&apos;re old enough to take over.
           </p>
 
-          <div className="ticket p-4 space-y-2">
-            <button
-              onClick={() => proceedToClaim()}
-              disabled={busy}
-              className="w-full rounded-xl border-[1.5px] border-ink/15 px-5 py-4 text-left font-semibold hover:bg-sand-soft transition disabled:opacity-40"
-            >
-              Myself
+          <div className="text-left">
+            <button onClick={() => proceedToClaim()} disabled={busy} className={`${treeCard} bg-sand`}>
+              <span aria-hidden="true" className="text-2xl">👤</span>
+              <span>
+                <span className="block font-semibold">{parentName ? `You (${parentName.split(" ")[0]})` : "You"}</span>
+                <span className="block text-sm text-ink/60">Parent &amp; account owner</span>
+              </span>
             </button>
-            {familyChildren?.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => proceedToClaim(c.id)}
-                disabled={busy}
-                className="w-full rounded-xl border-[1.5px] border-ink/15 px-5 py-4 text-left font-semibold hover:bg-sand-soft transition disabled:opacity-40"
-              >
-                {c.displayName}
-              </button>
-            ))}
-          </div>
 
-          {/* Always offered, not just when the tree is empty — and inline rather
-              than a link to /family, so adding someone never takes you away from
-              this page (the link used to also bounce through broker onboarding). */}
-          <div className="space-y-2">
-            {familyChildren?.length === 0 && (
-              <p className="text-sm text-ink/50">
-                No one on your family tree yet — add a child if this gift is for them.
-              </p>
-            )}
-            <button
-              onClick={() => setShowAddMember(true)}
-              disabled={busy}
-              className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition disabled:opacity-40"
-            >
-              + Add a child to my family tree
-            </button>
+            {/* The family tree: each child hangs off the parent's card. */}
+            <ul className="ml-6 border-l-2 border-ink/20">
+              {familyChildren?.map((c) => (
+                <li key={c.id} className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20">
+                  <button onClick={() => proceedToClaim(c.id)} disabled={busy} className={`${treeCard} bg-white`}>
+                    <span aria-hidden="true" className="text-2xl">🧒</span>
+                    <span>
+                      <span className="block font-semibold">{c.displayName}</span>
+                      <span className="block text-sm text-ink/60">Shares held on their behalf</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {/* Always offered, and inline so adding someone never takes you away from this page. */}
+              <li className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20">
+                <button onClick={() => setShowAddMember(true)} disabled={busy} className={`${treeCard} border-dashed bg-transparent`}>
+                  <span aria-hidden="true" className="text-2xl">＋</span>
+                  <span>
+                    <span className="block font-semibold">Add a child</span>
+                    <span className="block text-sm text-ink/60">Expand your family tree</span>
+                  </span>
+                </button>
+              </li>
+            </ul>
           </div>
+          <p className="text-xs text-ink/60">🌱 Your family tree tracks each child&apos;s gifts as they grow toward ownership.</p>
 
           {showAddMember && (
             <AddChildModal onClose={() => setShowAddMember(false)} onDone={refreshFamily} />
@@ -484,8 +486,9 @@ function RedeemForm() {
       )}
 
       {phase === "done" && result && (
-        <div className="space-y-6 text-center">
-          <span className="text-6xl">🎉</span>
+        <div className="relative space-y-6 text-center">
+          <Confetti />
+          <span className="gift-pop relative text-6xl">🎉</span>
           <h1 className="font-display text-5xl font-semibold">It&apos;s yours!</h1>
           <p className="text-lg">
             <span className="font-mono font-semibold">

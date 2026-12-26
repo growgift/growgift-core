@@ -31,7 +31,7 @@ export function actionFor(decision: string): GateAction {
         kind: "stop",
         title: "Your brokerage account is being reviewed",
         message:
-          "ViewTrade is still reviewing your application. Your gift is saved — come back to redeem it once the review is finished.",
+          "Our brokerage partner is still reviewing your application. Your gift is saved — come back to redeem it once the review is finished.",
         retryable: true,
       };
     case "email_unverified":
@@ -47,7 +47,7 @@ export function actionFor(decision: string): GateAction {
         kind: "stop",
         title: "We can't use your existing brokerage account",
         message:
-          "ViewTrade reports this account isn't able to receive shares right now. Your gift is saved — please contact support.",
+          "Our brokerage partner reports this account isn't able to receive shares right now. Your gift is saved — please contact support.",
         retryable: false,
       };
     case "ambiguous":

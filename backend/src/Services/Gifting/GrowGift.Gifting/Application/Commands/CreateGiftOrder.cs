@@ -18,7 +18,8 @@ public sealed record CreateGiftOrderCommand(
     string? GreetingMessage,
     string? BoxSku,
     DeliveryMethod DeliveryMethod,
-    string? RecipientEmail) : IRequest<Result<CreatedGiftOrderDto>>;
+    string? RecipientEmail,
+    string? GiverName = null) : IRequest<Result<CreatedGiftOrderDto>>;
 
 public sealed record CreatedGiftOrderDto(
     Guid Id, decimal Amount, string Currency, decimal? BoxPrice,
@@ -39,6 +40,7 @@ public sealed class CreateGiftOrderValidator : AbstractValidator<CreateGiftOrder
         RuleFor(x => x.Amount).GreaterThanOrEqualTo(20m).LessThanOrEqualTo(4_500m);
         RuleFor(x => x.Currency).Length(3);
         RuleFor(x => x.GreetingMessage).MaximumLength(500);
+        RuleFor(x => x.GiverName).MaximumLength(60);
         RuleFor(x => x.BuyerEmail).NotEmpty().EmailAddress();
         // The price for whichever SKU is looked up server-side in
         // GiftOrder.Create (GiftOrder.BoxPrices) — validated here only for
@@ -78,7 +80,8 @@ public sealed class CreateGiftOrderHandler(GiftingDbContext db, IConfiguration c
             request.DeliveryMethod,
             request.RecipientEmail,
             postalFeeAmount,
-            serviceFeeAmount);
+            serviceFeeAmount,
+            request.GiverName);
 
         if (orderResult.IsFailure)
             return Result.Failure<CreatedGiftOrderDto>(orderResult.Error);

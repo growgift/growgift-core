@@ -40,7 +40,7 @@ export function Ticket({
           {code}
         </p>
         <p className="mt-2 text-xs text-ink/50">
-          Single use · Expires 12 months from issue · growgift.com.au/redeem
+          Single use · Expires 36 months from issue · growgift.com.au/redeem
         </p>
       </div>
     </div>

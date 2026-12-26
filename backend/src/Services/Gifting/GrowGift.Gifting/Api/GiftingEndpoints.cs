@@ -6,6 +6,7 @@ using GrowGift.Infrastructure.Common.Idempotency;
 using GrowGift.SharedKernel.Results;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace GrowGift.Gifting.Api;
 
@@ -118,7 +119,7 @@ public static class GiftingEndpoints
 
         var result = await sender.Send(new CreateGiftOrderCommand(
             buyerId, buyerEmail, body.Symbol, body.Amount, body.Currency ?? "USD", body.RecipientName,
-            body.GreetingMessage, body.BoxSku, body.DeliveryMethod, body.RecipientEmail), ct);
+            body.GreetingMessage, body.BoxSku, body.DeliveryMethod, body.RecipientEmail, body.GiverName), ct);
 
         if (result.IsFailure) return result.Error.ToProblem();
 
@@ -247,7 +248,8 @@ public static class GiftingEndpoints
 
     private static async Task<IResult> Redeem(
         [FromBody] RedeemRequest body, ClaimsPrincipal user, HttpContext http,
-        ISender sender, CancellationToken ct)
+        ISender sender, Infrastructure.Persistence.GiftingDbContext db, IHttpClientFactory httpFactory,
+        ILogger<Program> logger, CancellationToken ct)
     {
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var accountRef = user.FindFirstValue("viewtrade_account")
@@ -257,7 +259,29 @@ public static class GiftingEndpoints
             body.Code, userId, body.BeneficiaryChildId, accountRef,
             http.Connection.RemoteIpAddress?.ToString()), ct);
 
-        return result.IsFailure ? result.Error.ToProblem() : Results.Ok(result.Value);
+        if (result.IsFailure) return result.Error.ToProblem();
+        await NotifyGiver(result.Value.GiftId, db, httpFactory, logger, ct);
+        return Results.Ok(result.Value);
+    }
+
+    /// <summary>Emails the buyer that their gift was claimed. Never fails the claim, which is already committed.</summary>
+    private static async Task NotifyGiver(Guid giftId, Infrastructure.Persistence.GiftingDbContext db,
+        IHttpClientFactory httpFactory, ILogger logger, CancellationToken ct)
+    {
+        try
+        {
+            var order = await (from g in db.Gifts join o in db.GiftOrders on g.OrderId equals o.Id
+                               where g.Id == giftId select o).AsNoTracking().FirstAsync(ct);
+            var response = await httpFactory.CreateClient("notifications").PostAsJsonAsync(
+                "/internal/v1/notifications/gift-claimed",
+                new { buyerEmail = order.BuyerEmail, recipientName = order.RecipientName, symbol = order.Symbol }, ct);
+            if (!response.IsSuccessStatusCode)
+                logger.LogWarning("Claim email for gift {GiftId} failed: {Status}", giftId, response.StatusCode);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Claim email for gift {GiftId} could not be sent", giftId);
+        }
     }
 
     private static async Task<IResult> StripeWebhook(HttpRequest request,
@@ -346,7 +370,7 @@ public static class GiftingEndpoints
     public sealed record CreateOrderRequest(
         string Symbol, decimal Amount, string? Currency, string RecipientName,
         string? GreetingMessage, string? BoxSku, DeliveryMethod DeliveryMethod = DeliveryMethod.Physical,
-        string? RecipientEmail = null);
+        string? RecipientEmail = null, string? GiverName = null);
 
     public sealed record SyncPaymentRequest(string SessionId, List<Guid> OrderIds);
 

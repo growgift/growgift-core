@@ -23,6 +23,7 @@ public sealed class GiftingDbContext(DbContextOptions<GiftingDbContext> options,
             e.HasKey(x => x.Id);
             e.Property(x => x.Symbol).HasMaxLength(10);
             e.Property(x => x.GreetingMessage).HasMaxLength(500);
+            e.Property(x => x.GiverName).HasMaxLength(60);
             e.Property(x => x.RecipientEmail).HasColumnName("recipient_email").HasMaxLength(254);
             e.Property(x => x.DeliveryMethod).HasColumnName("delivery_method").HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);

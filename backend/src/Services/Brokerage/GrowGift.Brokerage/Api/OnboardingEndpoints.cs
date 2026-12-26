@@ -524,7 +524,7 @@ public static class OnboardingEndpoints
                 error = new
                 {
                     code = "onboarding.viewtrade_user_exists",
-                    message = "ViewTrade already has an account registered with this email address, so we can't open a new application under it. Sign out and sign up with a different email address — or contact support if this is your own existing ViewTrade account.",
+                    message = "Our brokerage partner already has an account registered with this email address, so we can't open a new application under it. Sign out and sign up with a different email address — or contact support if this is your own existing account.",
                     detail = e.Message
                 }
             }, statusCode: 409);
@@ -539,7 +539,7 @@ public static class OnboardingEndpoints
                 error = new
                 {
                     code = "onboarding.submission_failed",
-                    message = "ViewTrade couldn't accept the application. Your answers are saved — this can be retried.",
+                    message = "Our brokerage partner couldn't accept the application. Your answers are saved — this can be retried.",
                     detail = e.Message
                 }
             }, statusCode: 502);

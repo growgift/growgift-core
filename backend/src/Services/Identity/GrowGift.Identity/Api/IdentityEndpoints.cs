@@ -82,10 +82,10 @@ public static class IdentityEndpoints
                 logger.LogWarning(ex, "Verification email for {UserId} could not be sent", user.Value.Id);
             }
 
-            // DEVELOPMENT ONLY: with no real email there is no link to click, so
-            // verify the account now. Never happens outside Development.
+            // With no real email there is no link to click, so verify the account now. Only in
+            // Development, or on a test server that opts in with Auth:SkipEmailVerification.
             var isDev = app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment();
-            var verificationSkipped = isDev && !emailSent && user.Value.VerifyEmail(tokenHash).IsSuccess;
+            var verificationSkipped = (isDev || config.GetValue<bool>("Auth:SkipEmailVerification")) && !emailSent && user.Value.VerifyEmail(tokenHash).IsSuccess;
             if (verificationSkipped)
                 await db.SaveChangesAsync(ct);
 
@@ -150,6 +150,11 @@ public static class IdentityEndpoints
                     return Results.Unauthorized();
                 }
             }
+
+            // TEST SERVERS ONLY (off unless switched on): lets accounts created before the switch sign in verified.
+            if (app.ServiceProvider.GetRequiredService<IConfiguration>().GetValue<bool>("Auth:SkipEmailVerification")
+                && !user.EmailVerified && user.EmailVerificationTokenHash is { } pending)
+                user.VerifyEmail(pending);
 
             user.RecordSuccessfulLogin();
             await db.SaveChangesAsync(ct);
