@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandIcon } from "@/components/BrandIcon";
 import { verificationMessage } from "@/lib/verification";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -464,7 +465,7 @@ function Onboarding() {
   if (result) {
     return (
       <div className="mx-auto max-w-xl px-5 py-20 text-center space-y-6">
-        <span className="text-6xl">{result.status === "Approved" ? "🎉" : "⏳"}</span>
+        <BrandIcon kind={result.status === "Approved" ? "celebrate" : "waiting"} />
         <h1 className="font-display text-4xl font-semibold">{verificationMessage(result.backgroundCheck, result.status === "Approved").title}</h1>
         <p className="text-ink/70">{verificationMessage(result.backgroundCheck, result.status === "Approved").body}</p>
         <button

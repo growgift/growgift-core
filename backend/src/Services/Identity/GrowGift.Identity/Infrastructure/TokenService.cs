@@ -40,7 +40,7 @@ public sealed class TokenService
     {
         var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == user.Id, ct);
         var state = sub is null ? null : new SubscriptionState(sub.Status, sub.TrialUsed);
-        var ok = SubscriptionPolicy.BillingOk(user.Role, user.CreatedAtUtc, state, _billing.EnforceFromUtc, _billing.TrialMonths, DateTimeOffset.UtcNow);
+        var ok = SubscriptionPolicy.BillingOk(user.Role, user.CreatedAtUtc, state, _billing.EnforceFromUtc, _billing.TrialDays, DateTimeOffset.UtcNow, _billing.Enforced);
         var prompt = SubscriptionPolicy.NeedsCardPrompt(user.Role, state, _billing.EnforceFromUtc);
         var cardRequired = SubscriptionPolicy.CardRequiredAtRegistration(user.Role, user.CreatedAtUtc, state, _billing.EnforceFromUtc);
         return IssueAccessToken(user, ok, prompt, cardRequired, sub?.Status ?? SubscriptionStatus.None);

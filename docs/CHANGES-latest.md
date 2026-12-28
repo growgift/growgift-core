@@ -39,12 +39,12 @@
 - **Unconfirmed:** the documentation says to "request with applicants.background_checks" to get the check status in the reply; how that is requested (query parameter or body field) is not stated, so it is not sent yet. If the reply lacks the check status, the stage shows as "unknown" and nothing is assumed.
 - UAT: set the document-verification result by hand in the Veriff dashboard, then call `POST /api/v1/onboarding/verify` or just let the application list reflect the new status.
 
-## Subscription (3 months free, then monthly)
-**What it does.** For parents and recipients, adding a card is part of REGISTRATION: after they sign in for the first time they are taken to `/subscribe` (no skip) and must add a card that stays valid for at least 6 months. Nothing is charged then; Stripe's trial ends exactly 3 months after that person's registration time, so each person's first payment is on their own day 90, then monthly at the price in Stripe. Buyers and child logins never need a subscription. A new parent/recipient with no live subscription (no card yet, card rejected, or subscription ended) is blocked from **new gift purchases** and **new family features** (add child, add partner, create chore; HTTP 402 `subscription.required`). Signing in, redeeming, viewing, selling and approving existing chores are never blocked. (The card can only be taken after the account exists, because Stripe needs a customer; so it is the first step after the first sign-in, not before the account is created.)
+## Subscription (90 days free, then monthly)
+**What it does.** Parents and recipients get 90 days free, counted from the day they registered, with a day counter under My profile → Subscription. After that, without a live subscription, the account is **read-only**: they can sign in and see everything, and pay or manage the subscription and their own password and details, but cannot buy, sell, redeem, apply for an account or change family data (HTTP 402 `subscription.required`). Buyers and child logins never need a subscription. A card can be added at any time; Stripe's trial ends when the 90 days do.
 
-**Accounts that registered before billing is switched on** have no card. They get 3 months from the switch-on date, are invited to add a card (skippable, once per browser session), and are blocked only after that period if they still have no live subscription.
+**Optional card at registration.** If `BILLING_ENFORCE_FROM_UTC` is set, parents and recipients who register from then on must add a card at first sign-in, and are read-only until they do.
 
-**Where it lives.** Identity service, `Billing/` (rules in `SubscriptionPolicy`/`BillingSync`, Stripe in `StripeBilling`, API in `BillingEndpoints`). Identity alone decides and writes `billing_ok` and `subscription` claims into the token; Gifting and Family only obey `billing_ok=false` (`SharedKernel/Billing/BillingGate`). A token without the claim is never blocked. Gateway routes `/api/v1/billing/*` to Identity.
+**Where it lives.** Identity service, `Billing/` (rules in `SubscriptionPolicy`/`BillingSync`, Stripe in `StripeBilling`, API in `BillingEndpoints`). Identity alone decides and writes `billing_ok` and `subscription` claims into the token; Gifting, Brokerage and Family obey `billing_ok=false` (`SharedKernel/Billing/BillingGate`). A token without the claim is never blocked. Gateway routes `/api/v1/billing/*` to Identity.
 
 **Rules (all tested).**
 - One free trial per account, ever. Cancelling and re-subscribing, or a rejected card, does not earn another.
@@ -57,19 +57,20 @@
 | Variable | Meaning |
 |---|---|
 | `STRIPE_SECRET_KEY` | Same key Gifting uses. A `sk_live_` key is refused unless the host environment is Production. |
-| `STRIPE_PRICE_ID` | The recurring AUD monthly Price (e.g. A$3.00). |
+| `STRIPE_PRICE_ID` | The id of the recurring AUD monthly Price (starts `price_`, not the amount). |
 | `STRIPE_BILLING_WEBHOOK_SECRET` | Signing secret of the billing webhook endpoint (separate from Gifting's). |
-| `BILLING_ENFORCE_FROM_UTC` | **Unset = nobody is ever blocked and no prompts appear.** Set e.g. `2026-12-01T00:00:00Z` to turn billing on. Accounts registered from that moment must add a card at registration; accounts registered before it get 3 months from this date instead, so nobody is locked out on day one. A typo leaves enforcement off. |
-| `BILLING_TRIAL_MONTHS` | Months from registration to the first payment. Default 3. |
+| `BILLING_ENFORCE_FROM_UTC` | Unset = no card needed at registration. Set e.g. `2027-01-01T00:00:00Z` to require one from then on. |
+| `BILLING_TRIAL_DAYS` | Free days from registration. Default 90. |
+| `BILLING_ENFORCE` | `off` = nobody is ever made read-only (test servers). Anything else = on. |
 | `BILLING_MIN_CARD_MONTHS` | Default 6. |
 
 **Stripe setup (test mode first).**
 1. Product "GrowGift subscription" with a recurring monthly price in AUD; put its id in `STRIPE_PRICE_ID`.
 2. Webhook endpoint `https://<your-host>/api/v1/billing/webhook` for events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`; copy its signing secret into `STRIPE_BILLING_WEBHOOK_SECRET`. Locally: `stripe listen --forward-to localhost:8080/api/v1/billing/webhook`.
-3. Enable the Customer Portal (Settings → Billing → Customer portal) so "Manage subscription" works.
+3. Enable the Customer Portal (Settings → Billing → Customer portal) so "Manage card" works (allow card updates; leave cancellation off for now).
 4. Run `infra/sql/identity_billing.sql` (new tables `identity.subscriptions`, `identity.billing_events`; the Development auto-create step skips new tables once the schema exists).
 
-**Website.** `/subscribe` (plan, card rule, start trial, "Not now — continue"), `/subscribe/success` (asks the server to re-read Stripe, never trusts the URL), a Subscription card on My Profile (Manage subscription via Stripe's portal). Parents/recipients whose token says `billing_ok=false` are sent to `/subscribe` after sign-in, then on to where they were going.
+**Website.** `/subscribe` (plan, card rule, start trial, "Not now — continue"), `/subscribe/success` (asks the server to re-read Stripe, never trusts the URL), a Subscription card on My Profile (Manage card, via Stripe's portal). Parents/recipients whose token says `billing_ok=false` are sent to `/subscribe` after sign-in, then on to where they were going.
 
 **Not verified.** `StripeBilling.cs` and `BillingEndpoints.cs` were only syntax-checked: Stripe.net is not available in the offline build, so they have not been compiled against the SDK or run against Stripe. Rules, token gate and options are tested (29 backend tests via the offline harness; real xunit project `backend/tests/GrowGift.Identity.Tests`). Front end: 90 unit tests pass and the TypeScript check is clean. Before relying on it, build the solution, then do one full run in Stripe test mode: subscribe with a good card, with a card expiring in under 6 months (expect it to be cancelled), let a test clock pass the trial, and fail a renewal.
 

@@ -56,7 +56,8 @@ test("signed-in adults get My account (Buy / Sell, My family, My profile) and no
   for (const role of ["parent", "buyer", "recipient", "user"]) {
     const nav = navFor(role);
     const hrefs = allLinks(role).map((l) => l.href);
-    assert.ok(hrefs.includes("/family") && hrefs.includes("/profile") && hrefs.includes("/trade"), role);
+    assert.ok(hrefs.includes("/profile") && hrefs.includes("/trade"), role);
+    assert.ok(!hrefs.includes("/family"), "family lives inside My profile");
     assert.ok(!hrefs.includes("/login") && !hrefs.includes("/kid-login"), role);
     assert.ok(nav.menus.some((m) => m.label === "My account"), role);
     assert.equal(nav.signedIn, true);

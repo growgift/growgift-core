@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandIcon } from "@/components/BrandIcon";
 import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -101,7 +102,7 @@ function Signup() {
 
     return (
       <div className="mx-auto max-w-xl px-5 py-20 text-center space-y-6">
-        <span className="text-6xl">🎉</span>
+        <BrandIcon />
         <h1 className="font-display text-5xl font-semibold">Account created!</h1>
         <p className="text-ink/70 max-w-md mx-auto">
           {done.emailSent ? (
@@ -116,7 +117,7 @@ function Signup() {
           )}{" "}
           Now sign in with your new account to continue
           {then.startsWith("/checkout") ? " to finish your gift" : isRedeemPath(then) ? " and get back to your gift" : ""}.
-          {role !== "buyer" && " You'll then add a card to finish signing up. Nothing is charged for the first 3 months."}
+          {role !== "buyer" && " Your first 90 days are free."}
         </p>
         <button
           onClick={() => router.push(buildLoginUrl(continueHref))}

@@ -143,7 +143,8 @@ Replace every `<...>` and `xxxx` with **your own test or sandbox value**. Never 
 Notes:
 
 - Use Shippit **staging** and ViewTrade **sandbox** only. Never use production endpoints or credentials locally.
-- Leave `BILLING_ENFORCE_FROM_UTC` unset to keep billing enforcement off.
+- `STRIPE_PRICE_ID` is the price's id (`price_...`), not the amount. See the Stripe Integration Guide, section 4.
+- Parent and recipient accounts become read-only 90 days after registration without a subscription. Set `BILLING_ENFORCE=off` to stop that locally.
 - If the Identity log shows billing table errors, run `infra/sql/identity_billing.sql`.
 
 ### 5.2 Keep secrets in one git-ignored file

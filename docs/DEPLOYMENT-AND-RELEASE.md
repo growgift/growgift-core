@@ -91,7 +91,7 @@ All values come from the environment. None are committed.
 | `STRIPE_SECRET_KEY` | Gifting, Identity | **Yes** | `sk_live_` only in Production |
 | `STRIPE_WEBHOOK_SECRET` | Gifting | **Yes** | Payments endpoint |
 | `STRIPE_BILLING_WEBHOOK_SECRET` | Identity | **Yes** | Billing endpoint (different secret) |
-| `STRIPE_PRICE_ID`, `BILLING_ENFORCE_FROM_UTC`, `BILLING_TRIAL_MONTHS`, `BILLING_MIN_CARD_MONTHS` | Identity | No | Billing settings |
+| `STRIPE_PRICE_ID`, `BILLING_TRIAL_DAYS`, `BILLING_ENFORCE`, `BILLING_ENFORCE_FROM_UTC`, `BILLING_MIN_CARD_MONTHS` | Identity | No | Billing settings. The price id starts `price_`. Accounts older than the free days are read-only on deploy unless `BILLING_ENFORCE=off` |
 | `VIEWTRADE_*` (base URLs, `API_KEY`, `API_SECRET`, firm and branch ids, `AUTH_SCHEME`, `FORM_ID`) | Brokerage | Key and secret: **Yes** | Sandbox until go-live |
 | `SHIPPIT_API_SECRET` (or `SHIPPIT_API_KEY`), `SHIPPIT_BASE_URL`, `SHIPPIT_WEBHOOK_TOKEN`, `SHIPPIT_WEBHOOK_URL` | Fulfillment | Secret and token: **Yes** | Staging only |
 | `SENDGRID_API_KEY`, `SendGrid__FromAddress` | Notifications | Key: **Yes** | Only when `Email__Mode=SendGrid`. In the default `Log` mode no e-mail is sent. Set SendGrid mode before go-live |

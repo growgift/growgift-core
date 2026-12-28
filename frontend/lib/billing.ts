@@ -11,10 +11,10 @@ export type SubscriptionView = {
   entitled: boolean;
   billingOk: boolean;
   trialEligible: boolean;
-  trialMonths: number;
+  trialDays: number;
   minCardMonths: number;
   trialEndsAt: string | null;
-  /** End of this person's free period (3 months from registration), when enforcement is on for their role. */
+  /** End of this person's free period, counted from registration. Null when no subscription applies. */
   freeUntil?: string | null;
   /** True for accounts registered after billing began: adding a card is part of finishing registration. */
   cardRequired?: boolean;
@@ -25,6 +25,11 @@ export type SubscriptionView = {
 
 export type SubscriptionTone = "good" | "info" | "warn" | "bad";
 export type SubscriptionAction = "subscribe" | "manage" | "none";
+
+/** The button that leads to Stripe's card page. */
+export function subscribeLabel(v: Pick<SubscriptionView, "billingOk" | "trialEligible">): string {
+  return v.billingOk && v.trialEligible ? "Add card" : "Add card and subscribe";
+}
 
 export function formatPrice(price: PlanPrice): string | null {
   if (!price) return null;
@@ -46,18 +51,26 @@ export function formatDate(iso: string | null | undefined): string | null {
   return d.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/** "3 months free, then $3.00 AUD a month." — the sentence shown before anyone enters a card. */
-export function planSummary(v: Pick<SubscriptionView, "trialEligible" | "trialMonths" | "price"> & { freeUntil?: string | null }, nowMs: number = Date.now()): string {
+/** Whole days of free access left, from 0 to trialDays. Null when there is no free period to count. */
+export function trialDaysLeft(freeUntil: string | null | undefined, trialDays: number, nowMs: number = Date.now()): number | null {
+  const end = freeUntil ? new Date(freeUntil).getTime() : NaN;
+  if (Number.isNaN(end) || trialDays <= 0) return null;
+  return Math.min(trialDays, Math.max(0, Math.ceil((end - nowMs) / 86_400_000)));
+}
+
+/** "90 days free, then $3.00 AUD a month." — the sentence shown before anyone enters a card. */
+export function planSummary(v: Pick<SubscriptionView, "trialEligible" | "trialDays" | "price"> & { freeUntil?: string | null }, nowMs: number = Date.now()): string {
   const price = formatPrice(v.price);
   const then = price ? `${price}` : "the standard monthly price";
   const until = formatDate(v.freeUntil);
   if (v.trialEligible && until && new Date(v.freeUntil as string).getTime() > nowMs) {
-    return `Free until ${until}, then ${then}. Cancel any time.`;
+    return `Free until ${until}, then ${then}.`;
   }
-  if (v.trialEligible && v.trialMonths > 0) {
-    return `${v.trialMonths} ${v.trialMonths === 1 ? "month" : "months"} free, then ${then}. Cancel any time.`;
+  // A dated free period that has passed must not be offered again.
+  if (v.trialEligible && !until && v.trialDays > 0) {
+    return `${v.trialDays} days free, then ${then}.`;
   }
-  return `${then}. Cancel any time.`;
+  return `${then.charAt(0).toUpperCase()}${then.slice(1)}.`;
 }
 
 /** Registration is not finished until the card is on file, so there is no "Not now" for those accounts. */
@@ -66,8 +79,9 @@ export function canSkipSubscribe(v: Pick<SubscriptionView, "cardRequired">): boo
 }
 
 export function cardRuleNote(minCardMonths: number): string {
-  if (minCardMonths <= 0) return "A card is needed to start, even during the free period.";
-  return `A card is needed to start, even during the free period. It must stay valid for at least ${minCardMonths} months from today, so a card that expires sooner can't be used.`;
+  const rule = "Add your card before your free period ends, or your account becomes read-only.";
+  if (minCardMonths <= 0) return rule;
+  return `${rule} It must stay valid for at least ${minCardMonths} months from today, so a card that expires sooner can't be used.`;
 }
 
 export function describeSubscription(v: SubscriptionView): { headline: string; detail: string; tone: SubscriptionTone; action: SubscriptionAction } {
@@ -109,7 +123,9 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
     case "incomplete_expired":
       return {
         headline: "Subscription ended",
-        detail: "Your account, gifts and investments are safe. Subscribe again to buy new gifts and add to your family.",
+        detail: v.billingOk
+          ? "You can keep using your account until your free period ends."
+          : "Your account is read-only. Your gifts and investments are safe. Subscribe again to make changes.",
         tone: "warn",
         action: "subscribe",
       };
@@ -119,7 +135,7 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
         return {
           headline: "Add your card to finish signing up",
           detail: until
-            ? `Nothing is charged now. Your first payment is on ${until}, 3 months after you registered.`
+            ? `Nothing is charged now. Your first payment is on ${until}, ${v.trialDays} days after you registered.`
             : "Nothing is charged now. Your first payment comes after your free months.",
           tone: "warn",
           action: "subscribe",
@@ -129,7 +145,7 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
         return {
           headline: until ? `Free until ${until}` : "Subscription not started",
           detail: until
-            ? "Add a card before then and your subscription starts the day your free period ends, with no gap. You can do it now."
+            ? "Add your card before then. It is checked now, nothing is charged until that date, and without it your account becomes read-only."
             : "You can subscribe any time.",
           tone: "info",
           action: "subscribe",
@@ -137,7 +153,7 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
       }
       return {
         headline: "Your free period has ended",
-        detail: "Add a card to carry on buying gifts and adding to your family. You can still sign in, redeem gifts and sell either way.",
+        detail: "Your account is read-only: you can sign in and see everything, but not buy, sell, redeem or make changes. Add a card to carry on.",
         tone: "warn",
         action: "subscribe",
       };
@@ -168,7 +184,7 @@ export function isSubscriptionError(e: unknown): boolean {
 export function checkoutErrorMessage(code: string | undefined): string {
   switch (code) {
     case "subscription.already_active":
-      return "You already have a subscription. Use Manage subscription to change it.";
+      return "You already have a subscription. Use Manage card to change your card.";
     case "subscription.not_required":
       return "Your account type doesn't need a subscription.";
     case "billing.not_configured":

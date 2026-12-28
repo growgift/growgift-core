@@ -70,7 +70,7 @@ Both clients call the same gateway and the same `/api/v1` endpoints. Shared busi
 A verified parent creates children (read-only child logins), adds a partner and creates chores. Approving a chore pays the reward into the child's wallet, split across the Short-Term (1 year), Medium-Term (3 years) and Long-Term (10 years) jars; remainders are allocated deterministically so the ledger always sums exactly.
 
 ### 4.5 Subscription
-Parents and recipients add a card at registration (valid for at least 6 months). Nothing is charged for 3 months from that user's registration; then a monthly charge applies (price lives in the Stripe Price). If a subscription lapses, only new gift purchases and new family features are blocked (HTTP 402); sign-in, redeeming, viewing and selling are never blocked. See the Stripe Integration Guide.
+Parents and recipients get 90 days free from registration and add a card (valid for at least 6 months) before those end; then a monthly charge applies (price lives in the Stripe Price). Without a live subscription after that, the account is read-only (HTTP 402 on changes). See the Stripe Integration Guide.
 
 ### 4.6 Personas and identity checks
 

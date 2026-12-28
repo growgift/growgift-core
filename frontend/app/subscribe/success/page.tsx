@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandIcon } from "@/components/BrandIcon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -46,7 +47,7 @@ export default function SubscribeSuccessPage() {
     <div className="mx-auto max-w-xl px-5 py-20 text-center space-y-6">
       {ok ? (
         <>
-          <span className="text-6xl">🎉</span>
+          <BrandIcon />
           <h1 className="font-display text-5xl font-semibold">You&apos;re subscribed!</h1>
           <p className="text-ink/70">{d?.detail}</p>
           <Link href="/profile" className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition">

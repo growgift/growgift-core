@@ -319,6 +319,18 @@ app.MapHealthChecks("/healthz");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// An account whose free period or subscription has ended is read-only (see BillingGate).
+app.Use(async (ctx, next) =>
+{
+    if (GrowGift.SharedKernel.Billing.BillingGate.BlocksRequest(ctx.User, ctx.Request.Method, ctx.Request.Path.Value))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status402PaymentRequired;
+        await ctx.Response.WriteAsJsonAsync(GrowGift.SharedKernel.Billing.BillingGate.BlockedBody);
+        return;
+    }
+    await next();
+});
 app.MapOnboardingEndpoints();
 app.MapChildAccountEndpoints();
 app.MapPortfolioEndpoints();

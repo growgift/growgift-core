@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Nunito_Sans, IBM_Plex_Mono } from "next/font/google
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { Logo } from "@/components/Logo";
+import { ReadOnlyBanner } from "@/components/ReadOnlyBanner";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className={`${display.variable} ${nunito.variable} ${mono.variable} font-body antialiased min-h-screen flex flex-col`}
       >
         <AppHeader />
+        <ReadOnlyBanner />
 
         <main className="flex-1">{children}</main>
 

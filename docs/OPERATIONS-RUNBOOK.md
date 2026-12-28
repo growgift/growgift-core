@@ -41,8 +41,8 @@ where status in ('NeedsAttention','CreateUnconfirmed');
 | Customer paid, order still unpaid | Webhook not delivered or signature failing | The confirmation page calls `POST /orders/sync-payment`, which asks Stripe directly; ask the customer to reopen it. In Stripe, check the endpoint's recent deliveries and resend the event. Never mark an order paid by hand |
 | Webhook returns 400 signature error | Secret mismatch: payments and billing use different endpoints and secrets | Compare the endpoint secret with `STRIPE_WEBHOOK_SECRET` / `STRIPE_BILLING_WEBHOOK_SECRET`; restart the service |
 | Duplicate event | Stripe retries | Safe: events are stored by id and ignored on replay |
-| Billing "not available" | Missing `STRIPE_SECRET_KEY` or `STRIPE_PRICE_ID` | Set and restart Identity |
-| Subscriber blocked (HTTP 402) | Subscription lapsed | Expected for new purchases and new family features only. Sign-in, redeem, view and sell still work |
+| Billing "not available" | Missing `STRIPE_SECRET_KEY`, or `STRIPE_PRICE_ID` missing or not a `price_` id | Set and restart Identity |
+| Subscriber blocked (HTTP 402) | Free period or subscription ended | Expected: the account is read-only until they subscribe |
 
 ## 4. Brokerage (ViewTrade)
 

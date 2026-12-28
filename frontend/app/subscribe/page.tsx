@@ -55,7 +55,7 @@ function Subscribe() {
           {view.required && <p className="text-xs text-ink/60">{cardRuleNote(view.minCardMonths)}</p>}
           <ul className="text-sm text-ink/70 list-disc pl-5 space-y-1">
             <li>Payment is taken securely by Stripe. We never see or store your card number.</li>
-            <li>If your subscription ever lapses, you can still sign in, redeem gifts and sell your shares. Only new gift purchases and new family features pause.</li>
+            <li>If your free period or subscription ends, your account becomes read-only: you can sign in and see everything, but not buy, sell, redeem or make changes until you subscribe.</li>
           </ul>
         </>
       )}

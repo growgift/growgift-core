@@ -17,6 +17,8 @@ builder.Services.AddDbContext<IdentityDbContext>(o =>
 // Billing: every setting comes from the environment (see docs/CHANGES-latest.md). Unset = billing off, nothing breaks.
 var billingOptions = BillingOptions.FromEnvironment(Environment.GetEnvironmentVariable, builder.Configuration["App:WebBaseUrl"]);
 builder.Services.AddSingleton(billingOptions);
+if (billingOptions.PriceId is not null && !billingOptions.PriceIdLooksValid)
+    Console.WriteLine("warn: STRIPE_PRICE_ID is not a Stripe price id (it should start \"price_\"), so subscriptions are switched off.");
 builder.Services.AddSingleton<IStripeBilling, StripeBilling>();
 builder.Services.AddSingleton<TokenService>();
 // Used to hand the account-verification email to the Notifications service

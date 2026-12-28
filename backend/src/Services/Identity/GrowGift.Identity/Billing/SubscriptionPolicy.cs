@@ -31,13 +31,9 @@ public static class SubscriptionPolicy
     /// <summary>Statuses where a new Checkout must be refused because a live subscription already exists.</summary>
     public static bool HasLiveSubscription(string? status) => status is not null && IsEntitled(status);
 
-    /// <summary>
-    /// When this person's free period ends: <paramref name="graceMonths"/> months after they registered. Accounts that
-    /// registered BEFORE enforcement was switched on start their free period at the switch-on date instead, so turning
-    /// enforcement on never locks anyone out the same day.
-    /// </summary>
-    public static DateTimeOffset FreeUntil(DateTimeOffset userCreatedAtUtc, DateTimeOffset enforceFromUtc, int graceMonths) =>
-        (userCreatedAtUtc > enforceFromUtc ? userCreatedAtUtc : enforceFromUtc).AddMonths(graceMonths);
+    /// <summary>When this person's free period ends: <paramref name="trialDays"/> days after they registered.</summary>
+    public static DateTimeOffset FreeUntil(DateTimeOffset userCreatedAtUtc, int trialDays) =>
+        userCreatedAtUtc.AddDays(trialDays);
 
     /// <summary>
     /// True for accounts registered AFTER billing was switched on: their card is part of registration, so until a live
@@ -47,22 +43,20 @@ public static class SubscriptionPolicy
         enforceFromUtc is { } ef && RoleMustSubscribe(role) && userCreatedAtUtc >= ef && !(sub is not null && IsEntitled(sub.Status));
 
     /// <summary>
-    /// The decision written into the token as billing_ok:
-    ///  - enforcement off (enforceFrom null): everyone passes;
-    ///  - roles that don't subscribe pass;
+    /// The decision written into the token as billing_ok. False makes the account read-only.
+    ///  - enforcement switched off, or a role that doesn't subscribe: passes;
     ///  - a trialing/active/past_due subscription passes;
-    ///  - an account registered after enforcement began and with no live subscription is blocked straight away
-    ///    (no card = registration not finished, or the subscription has ended);
-    ///  - an older account (registered before enforcement) has its free period until <see cref="FreeUntil"/>, then stops.
+    ///  - if the card-at-registration rule is on (<paramref name="cardFromUtc"/>), an account registered after it
+    ///    with no live subscription is blocked straight away;
+    ///  - otherwise the account has its free days counted from registration, then stops.
     /// </summary>
     public static bool BillingOk(UserRole role, DateTimeOffset userCreatedAtUtc, SubscriptionState? sub,
-        DateTimeOffset? enforceFromUtc, int graceMonths, DateTimeOffset nowUtc)
+        DateTimeOffset? cardFromUtc, int trialDays, DateTimeOffset nowUtc, bool enforced = true)
     {
-        if (enforceFromUtc is null) return true;
-        if (!RoleMustSubscribe(role)) return true;
+        if (!enforced || !RoleMustSubscribe(role)) return true;
         if (sub is not null && IsEntitled(sub.Status)) return true;
-        if (userCreatedAtUtc >= enforceFromUtc.Value) return false;
-        return nowUtc < FreeUntil(userCreatedAtUtc, enforceFromUtc.Value, graceMonths);
+        if (cardFromUtc is { } cardFrom && userCreatedAtUtc >= cardFrom) return false;
+        return nowUtc < FreeUntil(userCreatedAtUtc, trialDays);
     }
 
     /// <summary>True when we should invite this person to add a card (older accounts may skip while their free period runs).</summary>

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandIcon } from "@/components/BrandIcon";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -39,7 +40,7 @@ function VerifyEmail() {
 
   return (
     <div className="mx-auto max-w-md px-5 py-24 text-center space-y-5">
-      <span className="text-6xl">{state === "ok" ? "🎉" : state === "failed" ? "🤔" : "⏳"}</span>
+      <BrandIcon kind={state === "ok" ? "celebrate" : state === "failed" ? "problem" : "waiting"} />
       <h1 className="font-display text-4xl font-semibold">
         {state === "ok" ? "Email verified" : state === "failed" ? "That didn't work" : "One moment"}
       </h1>

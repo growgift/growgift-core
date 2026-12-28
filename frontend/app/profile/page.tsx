@@ -9,6 +9,7 @@ import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { useRequireAuth } from "@/lib/auth";
 import { PortfolioView } from "@/components/PortfolioView";
 import { AccountDetails } from "@/components/AccountDetails";
+import { FamilySection } from "@/components/FamilySection";
 import { activeTab, profileTabs } from "@/lib/profileTabs";
 import { SellDialog } from "@/components/SellDialog";
 import { sellUnavailableReason } from "@/lib/trading";
@@ -185,6 +186,8 @@ function Profile() {
 
       <div className="min-w-0 space-y-12">
         {(tab === "profile" || tab === "password") && <AccountDetails view={tab} />}
+
+        {tab === "family" && <FamilySection />}
 
         {tab === "subscription" && subscription && (
           <section className="space-y-3">

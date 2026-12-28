@@ -42,8 +42,8 @@ public static class BillingEndpoints
         var sub = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct);
         var state = sub is null ? null : new SubscriptionState(sub.Status, sub.TrialUsed);
         var now = DateTimeOffset.UtcNow;
-        DateTimeOffset? freeUntil = options.EnforceFromUtc is { } ef && SubscriptionPolicy.RoleMustSubscribe(user.Role)
-            ? SubscriptionPolicy.FreeUntil(user.CreatedAtUtc, ef, options.TrialMonths) : null;
+        DateTimeOffset? freeUntil = options.Enforced && SubscriptionPolicy.RoleMustSubscribe(user.Role)
+            ? SubscriptionPolicy.FreeUntil(user.CreatedAtUtc, options.TrialDays) : null;
 
         // The price is read from Stripe so changing it there changes the page. If Stripe is unreachable the page
         // still loads, just without a price.
@@ -61,14 +61,14 @@ public static class BillingEndpoints
         return Results.Ok(new
         {
             required = SubscriptionPolicy.RoleMustSubscribe(user.Role),
-            enforced = options.EnforceFromUtc is not null,
+            enforced = options.Enforced,
             status = sub?.Status ?? SubscriptionStatus.None,
             entitled = sub is not null && SubscriptionPolicy.IsEntitled(sub.Status),
-            billingOk = SubscriptionPolicy.BillingOk(user.Role, user.CreatedAtUtc, state, options.EnforceFromUtc, options.TrialMonths, now),
+            billingOk = SubscriptionPolicy.BillingOk(user.Role, user.CreatedAtUtc, state, options.EnforceFromUtc, options.TrialDays, now, options.Enforced),
             freeUntil,
             cardRequired = SubscriptionPolicy.CardRequiredAtRegistration(user.Role, user.CreatedAtUtc, state, options.EnforceFromUtc),
             trialEligible = SubscriptionPolicy.TrialEligible(state),
-            trialMonths = options.TrialMonths,
+            trialDays = options.TrialDays,
             minCardMonths = options.MinCardMonths,
             trialEndsAt = sub?.TrialEndsAtUtc,
             cancelAtPeriodEnd = sub?.CancelAtPeriodEnd ?? false,
@@ -105,13 +105,10 @@ public static class BillingEndpoints
             await db.SaveChangesAsync(ct);
 
             var state = new SubscriptionState(sub.Status, sub.TrialUsed);
-            // The free period runs from REGISTRATION, so the first charge lands exactly when it ends. Without
-            // enforcement configured there is no clock, so fall back to months-from-now.
+            // The free period runs from REGISTRATION, so the first charge lands exactly when it ends.
             var now = DateTimeOffset.UtcNow;
-            var freeUntil = options.EnforceFromUtc is { } ef
-                ? SubscriptionPolicy.FreeUntil(user.CreatedAtUtc, ef, options.TrialMonths)
-                : now.AddMonths(options.TrialMonths);
-            var trialEnd = options.TrialMonths > 0 ? SubscriptionPolicy.TrialEndFor(state, freeUntil, now) : null;
+            var freeUntil = SubscriptionPolicy.FreeUntil(user.CreatedAtUtc, options.TrialDays);
+            var trialEnd = options.TrialDays > 0 ? SubscriptionPolicy.TrialEndFor(state, freeUntil, now) : null;
 
             var url = await stripe.CreateCheckoutUrlAsync(userId, customerId, trialEnd, ct);
             return Results.Ok(new { url });

@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canSkipSubscribe, cardRuleNote, checkoutErrorMessage, describeSubscription, formatDate, formatPrice, isSubscriptionError,
-  planSummary, postLoginDestination, type SubscriptionView,
+  planSummary, postLoginDestination, subscribeLabel, trialDaysLeft, type SubscriptionView,
 } from "../lib/billing.ts";
 
 const base: SubscriptionView = {
   required: true, enforced: true, status: "none", entitled: false, billingOk: false, trialEligible: true,
-  trialMonths: 3, minCardMonths: 6, trialEndsAt: null, cancelAtPeriodEnd: false,
+  trialDays: 90, minCardMonths: 6, trialEndsAt: null, cancelAtPeriodEnd: false,
   price: { amount: 3, currency: "aud", interval: "month" }, available: true,
 };
 
@@ -17,20 +17,19 @@ test("the price is shown from Stripe's numbers, not hard-coded", () => {
   assert.equal(formatPrice(null), null);
 });
 
-test("the plan sentence says 3 months free then the price, and drops the trial when not eligible", () => {
-  assert.match(planSummary(base), /^3 months free, then .*3\.00 AUD a month\. Cancel any time\.$/);
+test("the plan sentence says 90 days free then the price, and drops the trial when not eligible", () => {
+  assert.match(planSummary(base), /^90 days free, then .*3\.00 AUD a month\.$/);
   const dated = { ...base, freeUntil: "2027-02-07T03:00:00Z" };
   const nov = Date.parse("2026-11-08T00:00:00Z");
   assert.match(planSummary(dated, nov), /^Free until 7 February 2027, then .*3\.00 AUD a month\./);
   assert.doesNotMatch(planSummary(dated, Date.parse("2027-03-01T00:00:00Z")), /Free until/);
   assert.doesNotMatch(planSummary({ ...base, trialEligible: false }), /free/);
-  assert.match(planSummary({ ...base, trialMonths: 1 }), /^1 month free/);
   assert.match(planSummary({ ...base, price: null }), /standard monthly price/);
 });
 
 test("the card rule is stated up front", () => {
   assert.match(cardRuleNote(6), /at least 6 months/);
-  assert.match(cardRuleNote(0), /card is needed/);
+  assert.match(cardRuleNote(0), /before your free period ends/);
 });
 
 test("a free trial reads as good and offers Manage; the end date is shown in UTC", () => {
@@ -91,7 +90,7 @@ test("a new account must add its card: no skip link, and the first payment date 
   const v = { ...base, cardRequired: true, billingOk: false, freeUntil: "2027-02-07T03:00:00Z" };
   const d = describeSubscription(v);
   assert.equal(d.headline, "Add your card to finish signing up");
-  assert.match(d.detail, /Nothing is charged now.*7 February 2027, 3 months after you registered/);
+  assert.match(d.detail, /Nothing is charged now.*7 February 2027, 90 days after you registered/);
   assert.equal(canSkipSubscribe(v), false);
   assert.equal(canSkipSubscribe({ ...base, cardRequired: false }), true);
   assert.equal(canSkipSubscribe({ ...base }), true);
@@ -116,4 +115,22 @@ test("checkout errors map to friendly text and never expose a raw code", () => {
   assert.match(checkoutErrorMessage("billing.not_configured"), /aren't available/);
   assert.match(checkoutErrorMessage(undefined), /try again/);
   assert.doesNotMatch(checkoutErrorMessage("billing.stripe_error"), /billing\./);
+});
+
+test("the counter runs from 90 down to 0 and never outside that", () => {
+  const registered = Date.parse("2026-12-23T03:00:00Z");
+  const end = new Date(registered + 90 * 86_400_000).toISOString();
+  assert.equal(trialDaysLeft(end, 90, registered), 90);
+  assert.equal(trialDaysLeft(end, 90, registered + 5 * 86_400_000), 85);
+  assert.equal(trialDaysLeft(end, 90, registered + 89.5 * 86_400_000), 1);
+  assert.equal(trialDaysLeft(end, 90, registered + 200 * 86_400_000), 0);
+  assert.equal(trialDaysLeft(end, 90, registered - 86_400_000), 90);
+  assert.equal(trialDaysLeft(null, 90, registered), null);
+});
+
+test("the card button never promises a new trial, and no wording offers cancellation", () => {
+  assert.equal(subscribeLabel({ billingOk: true, trialEligible: true }), "Add card");
+  assert.equal(subscribeLabel({ billingOk: false, trialEligible: true }), "Add card and subscribe");
+  for (const v of [base, { ...base, trialEligible: false }, { ...base, freeUntil: "2099-01-01T00:00:00Z" }])
+    assert.doesNotMatch(planSummary(v), /cancel/i);
 });

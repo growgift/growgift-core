@@ -14,12 +14,20 @@ public class BillingTests
     // ---- who must subscribe, and the lapse rule (free period runs from REGISTRATION) ----
 
     private static bool Ok(UserRole role, DateTimeOffset created, SubscriptionState? sub, DateTimeOffset? enforce, DateTimeOffset now) =>
-        SubscriptionPolicy.BillingOk(role, created, sub, enforce, 3, now);
+        SubscriptionPolicy.BillingOk(role, created, sub, enforce, 90, now);
 
-    [Fact] public void Enforcement_off_means_nobody_is_ever_blocked()
+    [Fact] public void Switched_off_means_nobody_is_ever_blocked()
     {
         foreach (var role in Enum.GetValues<UserRole>())
-            Assert.True(Ok(role, Now.AddYears(-2), new SubscriptionState("canceled", true), null, Now));
+            Assert.True(SubscriptionPolicy.BillingOk(role, Now.AddYears(-2), new SubscriptionState("canceled", true), Enforce, 90, Now, enforced: false));
+    }
+
+    [Fact] public void The_free_period_is_90_days_from_registration_with_no_setting_needed()
+    {
+        var registered = Now.AddDays(-89);
+        Assert.True(Ok(UserRole.Parent, registered, null, null, Now));
+        Assert.False(Ok(UserRole.Parent, registered, null, null, registered.AddDays(90)));
+        Assert.Equal(registered.AddDays(90), SubscriptionPolicy.FreeUntil(registered, 90));
     }
 
     [Fact] public void Only_parents_and_recipients_must_subscribe()
@@ -59,23 +67,12 @@ public class BillingTests
             Assert.False(Ok(UserRole.Parent, registered, new SubscriptionState(bad, false), Enforce, registered.AddDays(30)));
     }
 
-    [Fact] public void The_first_charge_lands_three_months_after_each_persons_own_registration()
+    [Fact] public void An_account_older_than_the_card_rule_still_gets_its_days_from_registration()
     {
-        var early = Enforce.AddDays(1); var late = Enforce.AddDays(60);
-        Assert.Equal(early.AddMonths(3), SubscriptionPolicy.FreeUntil(early, Enforce, 3));
-        Assert.Equal(late.AddMonths(3), SubscriptionPolicy.FreeUntil(late, Enforce, 3));
-        // Their card is added at registration (hours after), so Stripe's trial ends at registration + 3 months.
-        Assert.Equal(early.AddMonths(3), SubscriptionPolicy.TrialEndFor(null, early.AddMonths(3), early.AddMinutes(10)));
-    }
-
-    [Fact] public void Accounts_older_than_enforcement_get_three_months_from_the_switch_on_date_and_may_skip_the_card()
-    {
-        var old = Enforce.AddYears(-2);
+        var old = Enforce.AddDays(-10);
         Assert.False(SubscriptionPolicy.CardRequiredAtRegistration(UserRole.Parent, old, null, Enforce));
-        Assert.True(Ok(UserRole.Parent, old, null, Enforce, Enforce.AddDays(1)));                    // not locked out on day one
-        Assert.True(Ok(UserRole.Parent, old, null, Enforce, Enforce.AddMonths(3).AddMinutes(-1)));
-        Assert.False(Ok(UserRole.Parent, old, null, Enforce, Enforce.AddMonths(3)));
-        Assert.Equal(Enforce.AddMonths(3), SubscriptionPolicy.FreeUntil(old, Enforce, 3));
+        Assert.True(Ok(UserRole.Parent, old, null, Enforce, old.AddDays(90).AddMinutes(-1)));
+        Assert.False(Ok(UserRole.Parent, old, null, Enforce, old.AddDays(90)));
     }
 
     [Fact] public void Trial_active_and_past_due_keep_access_for_anyone()
@@ -85,11 +82,12 @@ public class BillingTests
             Assert.True(Ok(UserRole.Parent, Enforce.AddDays(1), new SubscriptionState(ok, true), Enforce, after));
     }
 
-    [Fact] public void Cancelling_early_does_not_shorten_an_older_accounts_free_period()
+    [Fact] public void Cancelling_early_does_not_shorten_the_free_period()
     {
-        var old = Enforce.AddYears(-1);
-        Assert.True(Ok(UserRole.Parent, old, new SubscriptionState("canceled", true), Enforce, Enforce.AddMonths(2)));
-        Assert.False(Ok(UserRole.Parent, old, new SubscriptionState("canceled", true), Enforce, Enforce.AddMonths(3).AddDays(1)));
+        var registered = Enforce.AddDays(-10);
+        var cancelled = new SubscriptionState("canceled", true);
+        Assert.True(Ok(UserRole.Parent, registered, cancelled, null, registered.AddDays(60)));
+        Assert.False(Ok(UserRole.Parent, registered, cancelled, null, registered.AddDays(91)));
     }
 
     [Fact] public void The_card_prompt_applies_to_parents_and_recipients_without_a_live_subscription()
@@ -223,7 +221,7 @@ public class BillingTests
     [Fact] public void Defaults_are_three_months_free_six_months_card_and_enforcement_off()
     {
         var o = Opts(new());
-        Assert.Equal(3, o.TrialMonths); Assert.Equal(6, o.MinCardMonths);
+        Assert.Equal(90, o.TrialDays); Assert.Equal(6, o.MinCardMonths);
         Assert.Null(o.EnforceFromUtc); Assert.False(o.Configured);
         Assert.Equal("http://localhost:3000", o.WebBaseUrl);
     }
@@ -236,8 +234,8 @@ public class BillingTests
 
     [Fact] public void Out_of_range_settings_fall_back_to_the_defaults()
     {
-        var o = Opts(new() { ["BILLING_TRIAL_MONTHS"] = "-4", ["BILLING_MIN_CARD_MONTHS"] = "9999" });
-        Assert.Equal(3, o.TrialMonths); Assert.Equal(6, o.MinCardMonths);
+        var o = Opts(new() { ["BILLING_TRIAL_DAYS"] = "-4", ["BILLING_MIN_CARD_MONTHS"] = "9999" });
+        Assert.Equal(90, o.TrialDays); Assert.Equal(6, o.MinCardMonths);
     }
 
     [Fact] public void A_live_stripe_key_is_refused_outside_production()

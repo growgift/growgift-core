@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandIcon } from "@/components/BrandIcon";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -510,7 +511,7 @@ function RedeemForm() {
       {phase === "done" && result && (
         <div className="relative space-y-6 text-center">
           <Confetti />
-          <span className="gift-pop relative text-6xl">🎉</span>
+          <BrandIcon className="gift-pop relative" />
           <h1 className="font-display text-5xl font-semibold">It&apos;s yours!</h1>
           <p className="text-lg">
             <span className="font-mono font-semibold">

@@ -7,8 +7,8 @@ namespace GrowGift.SharedKernel.Billing;
 /// decides (it knows the plan, the trial and whether enforcement is on); other services just obey the claim.
 ///
 /// Fail-open on purpose: a token with no <c>billing_ok</c> claim (issued before billing existed, or by a service
-/// that does not know about it) is NOT blocked. Only an explicit "false" blocks, and only the actions a service
-/// chooses to gate — redeeming, selling, viewing and withdrawing are never gated.
+/// that does not know about it) is NOT blocked. Only an explicit "false" blocks, and it makes the account
+/// read-only: it can sign in and view everything, but not change anything.
 /// </summary>
 public static class BillingGate
 {
@@ -17,12 +17,30 @@ public static class BillingGate
     public static bool IsBlocked(ClaimsPrincipal user) =>
         string.Equals(user.FindFirst(ClaimType)?.Value, "false", StringComparison.OrdinalIgnoreCase);
 
+    // Sent as POST but needed to look at things, or to finish something already paid for.
+    private static readonly string[] AllowedWhenReadOnly =
+    [
+        "/api/v1/gifts/preview",
+        "/api/v1/orders/sync-payment",
+        "/api/v1/onboarding/resolve-existing"
+    ];
+
+    /// <summary>Whether a read-only account's request must be refused. Service-to-service calls are left alone.</summary>
+    public static bool BlocksRequest(ClaimsPrincipal user, string method, string? path)
+    {
+        if (!IsBlocked(user)) return false;
+        if (method.ToUpperInvariant() is "GET" or "HEAD" or "OPTIONS") return false;
+        var route = (path ?? "").TrimEnd('/');
+        if (route.Contains("/internal/", StringComparison.OrdinalIgnoreCase)) return false;
+        return !AllowedWhenReadOnly.Contains(route, StringComparer.OrdinalIgnoreCase);
+    }
+
     public static readonly object BlockedBody = new
     {
         error = new
         {
             code = "subscription.required",
-            message = "Your GrowGift subscription needs attention before you can do this. Your account, gifts and investments are safe — you can still sign in, redeem and sell."
+            message = "Your account is read-only because your free period or subscription has ended. Subscribe to make changes again. Your gifts and investments are safe."
         }
     };
 }

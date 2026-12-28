@@ -66,7 +66,6 @@ export function navFor(role: string | null): NavModel {
           label: ACCOUNT_MENU_LABEL,
           items: [
             { href: "/trade", label: "Buy / Sell" },
-            { href: "/family", label: "My family" },
             { href: "/profile", label: "My profile" },
           ],
         },
