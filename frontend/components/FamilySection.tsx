@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { parseSession, useRequireAuth } from "@/lib/auth";
 import { childAccountView, childOnboardingUrl } from "@/lib/childAccounts";
 import { Modal, AddChildModal } from "@/components/FamilyModals";
+import { ChoreHistory } from "@/components/ChoreHistory";
 
 type ChildRow = Awaited<ReturnType<typeof api.listChildren>>[number];
 
@@ -255,6 +256,7 @@ export function FamilySection() {
                     </div>
                   </div>
                 ))}
+                <ChoreHistory chores={child.approvedTasks ?? []} />
               </div>
             </section>
           );

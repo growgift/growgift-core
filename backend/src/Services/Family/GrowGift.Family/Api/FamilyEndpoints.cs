@@ -273,6 +273,10 @@ public static class FamilyEndpoints
             var wallets = await db.Wallets.Include("_ledger").Where(w => childIds.Contains(w.ChildId)).ToListAsync(ct);
             var tasks = await db.Tasks.Where(t => childIds.Contains(t.ChildId)
                 && (t.State == TaskState.Open || t.State == TaskState.Submitted)).ToListAsync(ct);
+            var history = (await db.Tasks.AsNoTracking()
+                    .Where(t => childIds.Contains(t.ChildId) && t.State == TaskState.Approved)
+                    .OrderByDescending(t => t.ApprovedAtUtc).ToListAsync(ct))
+                .ToLookup(t => t.ChildId);
 
             var shares = new Dictionary<Guid, bool?>();
             var accounts = new Dictionary<Guid, bool?>();
@@ -304,6 +308,14 @@ public static class FamilyEndpoints
                         title = t.Title,
                         reward = t.Reward.Amount,
                         state = t.State.ToString()
+                    }),
+                    // Newest first.
+                    approvedTasks = history[c.Id].Select(t => new
+                    {
+                        id = t.Id,
+                        title = t.Title,
+                        reward = t.Reward.Amount,
+                        approvedAtUtc = t.ApprovedAtUtc
                     })
                 };
             }));

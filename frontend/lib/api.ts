@@ -566,6 +566,8 @@ export const api = {
         canRemove?: boolean;
         jars: { shortTerm: number; mediumTerm: number; longTerm: number };
         pendingTasks: { id: string; title: string; reward: number; state: string }[];
+        /** Newest first. */
+        approvedTasks?: { id: string; title: string; reward: number; approvedAtUtc: string }[];
       }[]
     >("/children");
   },
