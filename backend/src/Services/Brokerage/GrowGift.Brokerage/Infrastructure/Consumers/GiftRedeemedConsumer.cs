@@ -102,7 +102,7 @@ public sealed class GiftRedeemedConsumer(
         // retry behaves identically. Anything it throws means "nothing was placed": safe to attempt again.
         var buyer = scope.ServiceProvider.GetRequiredService<Redemption.RedemptionBuyer>();
         var result = await buyer.BuyAsync(new Redemption.RedemptionRequest(
-            evt.GiftId, evt.RecipientUserId, evt.Symbol, evt.Amount, evt.Currency, evt.ViewTradeAccountRef), "", ct);
+            evt.GiftId, evt.RecipientUserId, evt.Symbol, evt.Amount, evt.Currency, evt.ViewTradeAccountRef, evt.BeneficiaryChildId), "", ct);
         await RecordAsync(db, evt, result.State, result.OrderRef, result.Usd, result.Account, ct);
     }
 
@@ -113,7 +113,8 @@ public sealed class GiftRedeemedConsumer(
         {
             GiftId = evt.GiftId,
             RecipientUserId = evt.RecipientUserId,
-            AccountRef = account ?? evt.ViewTradeAccountRef,   // the account actually ordered into, for reconciliation
+            BeneficiaryChildId = evt.BeneficiaryChildId,
+            AccountRef = account ?? (evt.BeneficiaryChildId is null ? evt.ViewTradeAccountRef : ""),   // the account actually ordered into
             Symbol = evt.Symbol,
             NotionalAmount = evt.Amount,
             Currency = evt.Currency,

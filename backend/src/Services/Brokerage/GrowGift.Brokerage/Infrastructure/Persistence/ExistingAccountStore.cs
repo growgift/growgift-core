@@ -16,8 +16,12 @@ public sealed class ExistingAccountStore(BrokerageDbContext db, IEventPublisher 
     }
 
     public async Task<bool> IsLinkedToAnotherUserAsync(Guid userId, long umaUserId, string? accountRef, CancellationToken ct) =>
-        await db.OnboardingApplications.AnyAsync(x => x.UserId != userId &&
+        await db.OnboardingApplications.AnyAsync(x => x.UserId != userId && x.CustodianUserId != userId &&
             (x.ViewTradeUmaUserId == umaUserId || (accountRef != null && x.ViewTradeAccountRef == accountRef)), ct);
+
+    public async Task<IReadOnlyCollection<long>> ChildApplicationIdsAsync(Guid userId, CancellationToken ct) =>
+        await db.OnboardingApplications.Where(x => x.CustodianUserId == userId && x.ViewTradeApplicationId != null)
+            .Select(x => x.ViewTradeApplicationId!.Value).ToListAsync(ct);
 
     private async Task<OnboardingApplication> GetOrCreateAsync(Guid userId, CancellationToken ct)
     {

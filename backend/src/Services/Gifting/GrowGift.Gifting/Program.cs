@@ -60,6 +60,8 @@ builder.Services.AddSingleton<Confluent.Kafka.IConsumer<string, string>>(_ =>
 builder.Services.AddHostedService<GrowGift.Gifting.Infrastructure.Consumers.GiftOrderPaidConsumer>();
 builder.Services.AddHttpClient("fulfillment", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:FulfillmentBaseUrl"] ?? "http://localhost:5006"));
+builder.Services.AddHttpClient("brokerage", c =>
+    c.BaseAddress = new Uri(builder.Configuration["Services:BrokerageBaseUrl"] ?? "http://localhost:5004"));
 builder.Services.AddHttpClient("notifications", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:NotificationsBaseUrl"] ?? "http://localhost:5007"));
 

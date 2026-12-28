@@ -240,6 +240,9 @@ builder.Services.AddScoped<GrowGift.Brokerage.Infrastructure.Redemption.Redempti
 builder.Services.AddTransient<IViewTradeApplicationLookup>(sp =>
     (ViewTradeAnswerSubmitter)sp.GetRequiredService<IViewTradeAnswerSubmitter>());
 builder.Services.AddScoped<IExistingAccountStore, ExistingAccountStore>();
+builder.Services.AddSingleton(new GrowGift.Brokerage.Domain.ChildAccountOptions(builder.Configuration.GetValue("ChildAccounts:Enabled", false)));
+builder.Services.AddHttpClient("family", c =>
+    c.BaseAddress = new Uri(builder.Configuration["Services:FamilyBaseUrl"] ?? "http://localhost:5005"));
 builder.Services.AddScoped<ExistingAccountResolver>();
 
 builder.Services.AddAuthorizationBuilder()
@@ -296,11 +299,28 @@ if (app.Environment.IsDevelopment())
         // Tables already exist — nothing to do.
     }
 }
+// Small additive upgrade (same as infra/sql/brokerage_child_accounts.sql): CreateTables() never alters an existing table.
+using (var upgradeScope = app.Services.CreateScope())
+{
+    try
+    {
+        upgradeScope.ServiceProvider.GetRequiredService<BrokerageDbContext>().Database.ExecuteSqlRaw(
+            """
+            ALTER TABLE brokerage.onboarding_applications ADD COLUMN IF NOT EXISTS "CustodianUserId" uuid;
+            ALTER TABLE brokerage.redemption_purchases ADD COLUMN IF NOT EXISTS "BeneficiaryChildId" uuid;
+            """);
+    }
+    catch (Exception e)
+    {
+        app.Logger.LogError(e, "Database upgrade failed: run infra/sql/brokerage_child_accounts.sql by hand.");
+    }
+}
 app.MapHealthChecks("/healthz");
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapOnboardingEndpoints();
+app.MapChildAccountEndpoints();
 app.MapPortfolioEndpoints();
 app.MapTradingEndpoints();
 app.MapRedemptionEndpoints();

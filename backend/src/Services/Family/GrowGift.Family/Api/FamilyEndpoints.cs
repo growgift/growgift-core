@@ -27,6 +27,40 @@ public static class FamilyEndpoints
         return partner?.FamilyId ?? callerId;
     }
 
+    /// <summary>Whether any redeemed gift is in this child's name. Null when Gifting can't say.</summary>
+    private static async Task<bool?> HasSharesAsync(Guid childId, IHttpClientFactory httpFactory, CancellationToken ct)
+    {
+        try
+        {
+            var response = await httpFactory.CreateClient("gifting").GetAsync($"/api/v1/internal/v1/gifts/for-child/{childId}", ct);
+            if (!response.IsSuccessStatusCode) return null;
+            var gifts = await response.Content.ReadFromJsonAsync<List<ChildGiftResponse>>(ct);
+            return gifts is null ? null : gifts.Count > 0;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                   || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Whether Brokerage holds a submitted account application for this child. Null when it can't say.</summary>
+    private static async Task<bool?> HasAccountApplicationAsync(Guid childId, IHttpClientFactory httpFactory, IConfiguration config, CancellationToken ct)
+    {
+        if (!config.GetValue("ChildAccounts:Enabled", false)) return false;
+        try
+        {
+            var response = await httpFactory.CreateClient("brokerage").GetAsync($"/internal/v1/child-accounts/{childId}", ct);
+            if (!response.IsSuccessStatusCode) return null;
+            return (await response.Content.ReadFromJsonAsync<ChildAccountState>(ct))?.HasApplication;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                   || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return null;
+        }
+    }
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var v1 = app.MapGroup("/api/v1");
@@ -145,6 +179,57 @@ public static class FamilyEndpoints
             });
         }).RequireAuthorization("Parent");
 
+        // Service-to-service (the Gateway refuses /internal/): is this child in that user's family?
+        v1.MapGet("/internal/v1/children/{childId:guid}/member", async (Guid childId, Guid userId, FamilyDbContext db, CancellationToken ct) =>
+        {
+            var familyId = await GetEffectiveFamilyIdAsync(userId, db, ct);
+            return Results.Ok(new { member = await db.Children.AnyAsync(c => c.Id == childId && c.FamilyId == familyId, ct) });
+        });
+
+        // Removes a child who was added by mistake, along with their login and chores.
+        v1.MapDelete("/children/{childId:guid}", async (Guid childId, ClaimsPrincipal user, FamilyDbContext db,
+            IHttpClientFactory httpFactory, IConfiguration config, CancellationToken ct) =>
+        {
+            var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var familyId = await GetEffectiveFamilyIdAsync(callerId, db, ct);
+            var child = await db.Children.FirstOrDefaultAsync(c => c.Id == childId && c.FamilyId == familyId, ct);
+            if (child is null) return Results.NotFound(new { error = new { code = "child.not_found", message = "That child isn't in your family." } });
+
+            var wallets = await db.Wallets.Include("_ledger").Where(w => w.ChildId == childId).ToListAsync(ct);
+            var allowed = ChildRemovalPolicy.Check(await HasSharesAsync(childId, httpFactory, ct), wallets.Any(w => w.Ledger.Count > 0),
+                await HasAccountApplicationAsync(childId, httpFactory, config, ct));
+            if (allowed.IsFailure) return Results.Conflict(new { error = new { code = allowed.Error.Code, message = allowed.Error.Message } });
+
+            // The login goes first: if that fails nothing has changed, and a repeat is safe.
+            if (child.ChildLoginUserId is { } loginId)
+            {
+                var deleted = await httpFactory.CreateClient("identity").DeleteAsync($"/api/v1/auth/internal/v1/child-accounts/{loginId}", ct);
+                if (!deleted.IsSuccessStatusCode)
+                    return Results.Json(new { error = new { code = "child.login_not_removed", message = "Couldn't remove the child's login right now. Please try again." } }, statusCode: 502);
+            }
+
+            db.Tasks.RemoveRange(await db.Tasks.Where(t => t.ChildId == childId).ToListAsync(ct));
+            db.Wallets.RemoveRange(wallets);
+            db.Children.Remove(child);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { removed = true });
+        }).RequireAuthorization("Parent");
+
+        // Unlinks a partner. Their own account, and anything in it, is untouched.
+        v1.MapDelete("/partners/{partnerId:guid}", async (Guid partnerId, ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
+        {
+            var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var familyId = await GetEffectiveFamilyIdAsync(callerId, db, ct);
+            var partner = await db.Partners.FirstOrDefaultAsync(p => p.Id == partnerId && p.FamilyId == familyId, ct);
+            if (partner is null) return Results.NotFound(new { error = new { code = "partner.not_found", message = "That partner isn't in your family." } });
+            if (callerId != familyId && callerId != partner.UserId)
+                return Results.Json(new { error = new { code = "partner.not_allowed", message = "Only the main account holder can remove a partner." } }, statusCode: 403);
+
+            db.Partners.Remove(partner);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { removed = true });
+        }).RequireAuthorization("Parent");
+
         v1.MapPost("/tasks", async ([FromBody] CreateTaskRequest body,
             ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
         {
@@ -177,16 +262,25 @@ public static class FamilyEndpoints
 
         // Parent dashboard: all children with jar balances and open/submitted
         // tasks, one round trip.
-        v1.MapGet("/children", async (ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
+        v1.MapGet("/children", async (ClaimsPrincipal user, FamilyDbContext db,
+            IHttpClientFactory httpFactory, IConfiguration config, CancellationToken ct) =>
         {
             var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var familyId = await GetEffectiveFamilyIdAsync(callerId, db, ct);
             var children = await db.Children.Where(c => c.FamilyId == familyId)
                 .OrderBy(c => c.DisplayName).ToListAsync(ct);
             var childIds = children.Select(c => c.Id).ToList();
-            var wallets = await db.Wallets.Where(w => childIds.Contains(w.ChildId)).ToListAsync(ct);
+            var wallets = await db.Wallets.Include("_ledger").Where(w => childIds.Contains(w.ChildId)).ToListAsync(ct);
             var tasks = await db.Tasks.Where(t => childIds.Contains(t.ChildId)
                 && (t.State == TaskState.Open || t.State == TaskState.Submitted)).ToListAsync(ct);
+
+            var shares = new Dictionary<Guid, bool?>();
+            var accounts = new Dictionary<Guid, bool?>();
+            foreach (var id in childIds)
+            {
+                shares[id] = await HasSharesAsync(id, httpFactory, ct);
+                accounts[id] = await HasAccountApplicationAsync(id, httpFactory, config, ct);
+            }
 
             return Results.Ok(children.Select(c =>
             {
@@ -197,6 +291,7 @@ public static class FamilyEndpoints
                     name = c.DisplayName,
                     dateOfBirth = c.DateOfBirth,
                     loginCode = c.LoginCode,
+                    canRemove = ChildRemovalPolicy.Check(shares[c.Id], wallet.Ledger.Count > 0, accounts[c.Id]).IsSuccess,
                     jars = new
                     {
                         shortTerm = wallet.BalanceOf(JarKind.ShortTerm).Amount,
@@ -280,6 +375,7 @@ public static class FamilyEndpoints
         }).RequireAuthorization("ChildReadOnly");
     }
 
+    private sealed record ChildAccountState(bool HasApplication);
     private sealed record ChildAccountResponse(Guid UserId, string LoginCode);
     private sealed record ChildGiftResponse(Guid GiftId, string Symbol, decimal Amount, string Currency, DateTimeOffset RedeemedAtUtc);
     private sealed record LinkedUserResponse(Guid UserId);

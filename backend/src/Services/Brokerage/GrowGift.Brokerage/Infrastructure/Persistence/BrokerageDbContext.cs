@@ -13,6 +13,8 @@ public sealed class RedemptionPurchase
 {
     public Guid GiftId { get; init; }               // PK — one purchase per gift
     public Guid RecipientUserId { get; init; }
+    /// <summary>The child the gift was claimed for, if any.</summary>
+    public Guid? BeneficiaryChildId { get; init; }
     public string AccountRef { get; set; } = default!;
     public string Symbol { get; init; } = default!;
     public decimal NotionalAmount { get; init; }
@@ -80,7 +82,8 @@ public sealed class BrokerageDbContext(DbContextOptions<BrokerageDbContext> opti
             e.Property("MultiAnswersJson").HasColumnName("multi_answers_json").HasColumnType("jsonb");
             e.Property("DocumentRefsJson").HasColumnName("document_refs_json").HasColumnType("jsonb");
             e.Property("ViewTradeUploadedDocumentsJson").HasColumnName("viewtrade_uploaded_documents_json").HasColumnType("jsonb");
-            e.HasIndex(x => x.UserId).IsUnique(); // one application per user for now
+            e.HasIndex(x => x.UserId).IsUnique(); // one application per user, and one per child
+            e.HasIndex(x => x.CustodianUserId);
         });
 
         b.Entity<OutboxMessage>(e =>

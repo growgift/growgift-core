@@ -21,6 +21,10 @@ if [ "$ASPNETCORE_ENVIRONMENT" = "Development" ] && [ -z "$GG_JWT_PRIVATE_KEY_PE
   if [ -s ./dev-jwt-key.pem ]; then export GG_JWT_PRIVATE_KEY_PEM="$(cat ./dev-jwt-key.pem)"; fi
 fi
 
+# Separate brokerage accounts for children: interim, waiting on ViewTrade's final form. On for local development
+# only; use made-up people. Set ChildAccounts__Enabled=false to turn it off.
+if [ "$ASPNETCORE_ENVIRONMENT" = "Development" ]; then export ChildAccounts__Enabled=${ChildAccounts__Enabled:-true}; fi
+
 mkdir -p logs
 
 # Stop anything left over from a previous run so files and ports are free.

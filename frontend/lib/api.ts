@@ -137,13 +137,21 @@ export class ApiError extends Error {
 
 export type Country = { id: number; code: string; name: string };
 
+const forChild = (childId?: string) => (childId ? `?childId=${encodeURIComponent(childId)}` : "");
+
 export const api = {
   // ----- Brokerage onboarding (ViewTrade) -----
   getCountries() {
     return request<Country[]>("/onboarding/countries");
   },
 
-  getOnboarding() {
+  /** The accounts the caller holds for their children. enabled=false: children don't have separate accounts. */
+  getChildAccounts() {
+    return request<{ enabled: boolean; accounts: { childId: string; status: string }[] }>("/onboarding/child-accounts");
+  },
+
+  // Each onboarding call takes an optional childId: it then works on that child's account, with you as applicant.
+  getOnboarding(childId?: string) {
     return request<{
       status: "InProgress" | "Submitting" | "Pending" | "Approved" | "Rejected" | "Failed";
       answers: Record<string, string>;
@@ -151,22 +159,22 @@ export const api = {
       documentsProvided: string[];
       rejectionReason: string | null;
       accountRef: string | null;
-    }>("/onboarding/");
+    }>(`/onboarding/${forChild(childId)}`);
   },
 
-  saveOnboardingAnswers(answers: { systemIdentifier: string; value?: string; values?: string[] }[]) {
-    return request<{ message: string; saved: number }>("/onboarding/answers", {
+  saveOnboardingAnswers(answers: { systemIdentifier: string; value?: string; values?: string[] }[], childId?: string) {
+    return request<{ message: string; saved: number }>(`/onboarding/answers${forChild(childId)}`, {
       method: "PUT",
       body: JSON.stringify(answers),
     });
   },
 
-  async uploadOnboardingDocument(systemIdentifier: string, file: File) {
+  async uploadOnboardingDocument(systemIdentifier: string, file: File, childId?: string) {
     const token = getToken();
     const form = new FormData();
     form.append("file", file);
     const base = process.env.NEXT_PUBLIC_API_BASE ?? "/api/v1";
-    const res = await fetch(`${base}/onboarding/documents/${encodeURIComponent(systemIdentifier)}`, {
+    const res = await fetch(`${base}/onboarding/documents/${encodeURIComponent(systemIdentifier)}${forChild(childId)}`, {
       method: "POST",
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: form,
@@ -178,8 +186,8 @@ export const api = {
     return res.json() as Promise<{ message: string; systemIdentifier: string }>;
   },
 
-  submitOnboarding() {
-    return request<{ status: string; accountRef: string; backgroundCheck?: string }>("/onboarding/submit", { method: "POST" });
+  submitOnboarding(childId?: string) {
+    return request<{ status: string; accountRef: string; backgroundCheck?: string }>(`/onboarding/submit${forChild(childId)}`, { method: "POST" });
   },
 
 
@@ -525,6 +533,8 @@ export const api = {
         name: string;
         dateOfBirth: string;
         loginCode: string | null;
+        /** False once shares or jar money are recorded for the child. */
+        canRemove?: boolean;
         jars: { shortTerm: number; mediumTerm: number; longTerm: number };
         pendingTasks: { id: string; title: string; reward: number; state: string }[];
       }[]
@@ -543,6 +553,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     });
+  },
+
+  removeChild(childId: string) {
+    return request<{ removed: boolean }>(`/children/${childId}`, { method: "DELETE" });
+  },
+
+  removePartner(partnerId: string) {
+    return request<{ removed: boolean }>(`/partners/${partnerId}`, { method: "DELETE" });
   },
 
   getFamily() {

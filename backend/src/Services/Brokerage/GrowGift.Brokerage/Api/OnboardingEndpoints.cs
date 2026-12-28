@@ -38,18 +38,23 @@ public static class OnboardingEndpoints
     {
         var v1 = app.MapGroup("/api/v1/onboarding").RequireAuthorization("Applicant");
 
-        v1.MapGet("/", (ClaimsPrincipal user, BrokerageDbContext db, ILogger<Program> logger, CancellationToken ct) =>
-            Guarded(logger, () => GetOrStart(user, db, ct))).WithSummary("Get (or start) the caller's onboarding application");
+        // ?childId= works on that child's account, with the caller as applicant (see ChildAccountOptions).
+        v1.MapGet("/", (Guid? childId, ClaimsPrincipal user, BrokerageDbContext db, ChildAccountOptions children,
+                IHttpClientFactory httpFactory, ILogger<Program> logger, CancellationToken ct) =>
+            Guarded(logger, () => ForSubject(childId, user, db, children, httpFactory, ct, id => GetOrStart(id, db, ct)))).WithSummary("Get (or start) the caller's onboarding application");
 
         v1.MapGet("/countries", (IViewTradeCountriesClient countries, ILogger<Program> logger, CancellationToken ct) =>
             Guarded(logger, () => GetCountries(countries, ct))).WithSummary("List countries for the form's country-type questions");
 
-        v1.MapPut("/answers", (List<AnswerDto> body, ClaimsPrincipal user, BrokerageDbContext db, ILogger<Program> logger, CancellationToken ct) =>
-            Guarded(logger, () => SaveAnswers(body, user, db, ct))).WithSummary("Save a batch of answers for the current step");
+        v1.MapPut("/answers", (List<AnswerDto> body, Guid? childId, ClaimsPrincipal user, BrokerageDbContext db, ChildAccountOptions children,
+                IHttpClientFactory httpFactory, ILogger<Program> logger, CancellationToken ct) =>
+            Guarded(logger, () => ForSubject(childId, user, db, children, httpFactory, ct, id => SaveAnswers(body, id, db, ct)))).WithSummary("Save a batch of answers for the current step");
 
-        v1.MapPost("/documents/{systemIdentifier}", (string systemIdentifier, IFormFile file, ClaimsPrincipal user,
-                BrokerageDbContext db, IWebHostEnvironment env, ILogger<Program> logger, CancellationToken ct) =>
-            Guarded(logger, () => UploadDocument(systemIdentifier, file, user, db, env, ct)))
+        v1.MapPost("/documents/{systemIdentifier}", (string systemIdentifier, IFormFile file, Guid? childId, ClaimsPrincipal user,
+                BrokerageDbContext db, ChildAccountOptions children, IHttpClientFactory httpFactory, IWebHostEnvironment env,
+                ILogger<Program> logger, CancellationToken ct) =>
+            Guarded(logger, () => ForSubject(childId, user, db, children, httpFactory, ct,
+                id => UploadDocument(systemIdentifier, file, id, db, env, ct))))
             .WithSummary("Upload a required document/photo/signature")
             // Minimal APIs auto-attach antiforgery metadata to any endpoint
             // with an IFormFile parameter (CSRF protection for cookie-based
@@ -64,13 +69,18 @@ public static class OnboardingEndpoints
             ResolveExisting(user, resolver, logger, ct))
             .WithSummary("Before onboarding: is the caller already a fully onboarded ViewTrade user? (verified e-mail only)");
 
-        v1.MapPost("/verify", (ClaimsPrincipal user, HttpContext http, BrokerageDbContext db, IViewTradeAnswerSubmitter submitter, ILogger<Program> logger, CancellationToken ct) =>
-            Guarded(logger, () => Reverify(user, http, db, submitter, logger, ct)))
+        v1.MapPost("/verify", (Guid? childId, ClaimsPrincipal user, HttpContext http, BrokerageDbContext db, ChildAccountOptions children,
+                IHttpClientFactory httpFactory, IViewTradeAnswerSubmitter submitter, ILogger<Program> logger, CancellationToken ct) =>
+            Guarded(logger, () => ForSubject(childId, user, db, children, httpFactory, ct,
+                id => Reverify(id, http, db, submitter, logger, ct))))
             .WithSummary("Re-run ViewTrade's background check (and document verification when required) for the submitted application");
 
-        v1.MapPost("/submit", (ClaimsPrincipal user, HttpContext http, BrokerageDbContext db, ViewTradeQuestionConfigResolver resolver,
-                IViewTradeAnswerSubmitter submitter, IEventPublisher publisher, ILogger<Program> logger, CancellationToken ct) =>
-            Guarded(logger, () => Submit(user, http.Request.Headers["X-Forwarded-For"], http.Connection.RemoteIpAddress, db, resolver, submitter, publisher, logger, ct))).WithSummary("Finalize the application and submit it to ViewTrade");
+        v1.MapPost("/submit", (Guid? childId, ClaimsPrincipal user, HttpContext http, BrokerageDbContext db, ViewTradeQuestionConfigResolver resolver,
+                IViewTradeAnswerSubmitter submitter, IViewTradeApplicationLookup lookup, ChildAccountOptions children,
+                IHttpClientFactory httpFactory, IEventPublisher publisher, ILogger<Program> logger, CancellationToken ct) =>
+            Guarded(logger, () => ForSubject(childId, user, db, children, httpFactory, ct,
+                id => Submit(id, user, http.Request.Headers["X-Forwarded-For"], http.Connection.RemoteIpAddress, db, resolver,
+                    submitter, lookup, publisher, logger, ct)))).WithSummary("Finalize the application and submit it to ViewTrade");
 
         return app;
     }
@@ -118,9 +128,8 @@ public static class OnboardingEndpoints
 
     /// <summary>Re-runs the two-step check for the caller's own submitted application (e.g. after Veriff results change in UAT).</summary>
     internal static async Task<IResult> Reverify(
-        ClaimsPrincipal user, HttpContext http, BrokerageDbContext db, IViewTradeAnswerSubmitter submitter, ILogger logger, CancellationToken ct)
+        Guid userId, HttpContext http, BrokerageDbContext db, IViewTradeAnswerSubmitter submitter, ILogger logger, CancellationToken ct)
     {
-        var userId = UserId(user);
         var application = await db.OnboardingApplications.FirstOrDefaultAsync(a => a.UserId == userId, ct);
         if (application?.ViewTradeApplicationId is null || application.Status != OnboardingStatus.Pending)
             return Results.Json(new { error = new { code = "onboarding.nothing_to_verify", message = "There is no submitted application waiting for verification." } }, statusCode: 409);
@@ -129,6 +138,40 @@ public static class OnboardingEndpoints
     }
 
     private static Guid UserId(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    /// <summary>
+    /// Runs a handler for the caller's own application, or for the account they hold for one of their children.
+    /// The child's account is created on first use, and only by a parent whose own account is approved.
+    /// </summary>
+    private static async Task<IResult> ForSubject(Guid? childId, ClaimsPrincipal user, BrokerageDbContext db,
+        ChildAccountOptions children, IHttpClientFactory httpFactory, CancellationToken ct, Func<Guid, Task<IResult>> handler)
+    {
+        var userId = UserId(user);
+        if (childId is not { } child) return await handler(userId);
+
+        static IResult Refuse(int status, string code, string message) =>
+            Results.Json(new { error = new { code, message } }, statusCode: status);
+
+        if (!children.Enabled) return Refuse(404, "child.accounts_off", "Separate accounts for children aren't available yet.");
+        var member = await ChildAccountEndpoints.IsFamilyChildAsync(child, userId, httpFactory, ct);
+        if (member is null) return Refuse(503, "child.family_unavailable", "We couldn't check your family just now. Please try again.");
+        if (!member.Value) return Refuse(404, "child.not_found", "That child isn't in your family.");
+
+        var row = await db.OnboardingApplications.FirstOrDefaultAsync(a => a.UserId == child, ct);
+        if (row is null)
+        {
+            var own = await db.OnboardingApplications.FirstOrDefaultAsync(a => a.UserId == userId, ct);
+            if (own is not { Status: OnboardingStatus.Approved, ViewTradeUmaUserId: not null })
+                return Refuse(409, "child.custodian_account_required", "Your own brokerage account needs to be approved before you can open one for a child.");
+            db.OnboardingApplications.Add(OnboardingApplication.StartForChild(child, own));
+            await db.SaveChangesAsync(ct);
+        }
+        else if (row.CustodianUserId != userId)
+        {
+            return Refuse(403, "child.other_custodian", "Another parent in your family holds this child's account.");
+        }
+        return await handler(child);
+    }
 
     private static async Task<OnboardingApplication> GetOrCreateAsync(BrokerageDbContext db, Guid userId, CancellationToken ct)
     {
@@ -159,9 +202,9 @@ public static class OnboardingEndpoints
         }
     }
 
-    private static async Task<IResult> GetOrStart(ClaimsPrincipal user, BrokerageDbContext db, CancellationToken ct)
+    private static async Task<IResult> GetOrStart(Guid userId, BrokerageDbContext db, CancellationToken ct)
     {
-        var application = await GetOrCreateAsync(db, UserId(user), ct);
+        var application = await GetOrCreateAsync(db, userId, ct);
         return Results.Ok(new
         {
             status = application.Status.ToString(),
@@ -186,9 +229,9 @@ public static class OnboardingEndpoints
     public sealed record AnswerDto(string SystemIdentifier, string? Value, List<string>? Values);
 
     private static async Task<IResult> SaveAnswers(
-        [FromBody] List<AnswerDto> body, ClaimsPrincipal user, BrokerageDbContext db, CancellationToken ct)
+        [FromBody] List<AnswerDto> body, Guid userId, BrokerageDbContext db, CancellationToken ct)
     {
-        var application = await GetOrCreateAsync(db, UserId(user), ct);
+        var application = await GetOrCreateAsync(db, userId, ct);
 
         foreach (var a in body)
         {
@@ -203,10 +246,10 @@ public static class OnboardingEndpoints
     }
 
     private static async Task<IResult> UploadDocument(
-        string systemIdentifier, IFormFile file, ClaimsPrincipal user,
+        string systemIdentifier, IFormFile file, Guid userId,
         BrokerageDbContext db, IWebHostEnvironment env, CancellationToken ct)
     {
-        var application = await GetOrCreateAsync(db, UserId(user), ct);
+        var application = await GetOrCreateAsync(db, userId, ct);
 
         // Dev-simple storage on local disk keyed by application+identifier;
         // production should write to object storage (S3/Azure Blob) instead
@@ -249,11 +292,10 @@ public static class OnboardingEndpoints
     }
 
     private static async Task<IResult> Submit(
-        ClaimsPrincipal user, string? forwardedFor, System.Net.IPAddress? remoteIp, BrokerageDbContext db, ViewTradeQuestionConfigResolver resolver,
-        IViewTradeAnswerSubmitter submitter, IEventPublisher publisher,
+        Guid userId, ClaimsPrincipal user, string? forwardedFor, System.Net.IPAddress? remoteIp, BrokerageDbContext db, ViewTradeQuestionConfigResolver resolver,
+        IViewTradeAnswerSubmitter submitter, IViewTradeApplicationLookup lookup, IEventPublisher publisher,
         ILogger<Program> logger, CancellationToken ct)
     {
-        var userId = UserId(user);
         var clientIp = ClientIp.From(forwardedFor, remoteIp);
         var application = await GetOrCreateAsync(db, userId, ct);
 
@@ -284,7 +326,17 @@ public static class OnboardingEndpoints
                     // That previous attempt may also have gotten as far as
                     // creating an application before failing later still —
                     // check before creating a second one for the same user.
-                    var existing = await submitter.FindApplicationForKnownUserAsync(umaUserId, ct);
+                    // A child's account is always a new application: the ones already there belong to the
+                    // custodian or their other children. The custodian's own likewise skips the children's.
+                    ExistingViewTradeApplication? existing = null;
+                    if (application.CustodianUserId is null)
+                    {
+                        var childApplications = await db.OnboardingApplications
+                            .Where(a => a.CustodianUserId == userId && a.ViewTradeApplicationId != null)
+                            .Select(a => a.ViewTradeApplicationId!.Value).ToListAsync(ct);
+                        existing = (await lookup.ListApplicationsForKnownUserAsync(umaUserId, ct))
+                            .FirstOrDefault(a => !childApplications.Contains(a.ApplicationId));
+                    }
                     if (existing is not null)
                     {
                         var earlyExit = await TryResumeExistingAsync(existing, application, userId, publisher, db, ct);
@@ -492,8 +544,9 @@ public static class OnboardingEndpoints
             var result = await submitter.FinalizeAsync(viewTradeApplicationId, ct);
             application.CompleteWithResult(result.AccountRef, result.Status);
 
-            await publisher.EnqueueAsync(new AccountOpenedV1(userId, result.AccountRef, result.Status),
-                partitionKey: userId.ToString(), ct);
+            if (application.CustodianUserId is null)
+                await publisher.EnqueueAsync(new AccountOpenedV1(userId, result.AccountRef, result.Status),
+                    partitionKey: userId.ToString(), ct);
             await db.SaveChangesAsync(ct); // application status + outbox message commit together
 
             // ViewTrade's two-step background check. The application is already submitted and saved, so a problem

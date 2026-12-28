@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Security.Claims;
 using GrowGift.Gifting.Application.Commands;
 using GrowGift.Gifting.Application.Queries;
@@ -249,9 +250,13 @@ public static class GiftingEndpoints
     private static async Task<IResult> Redeem(
         [FromBody] RedeemRequest body, ClaimsPrincipal user, HttpContext http,
         ISender sender, Infrastructure.Persistence.GiftingDbContext db, IHttpClientFactory httpFactory,
-        ILogger<Program> logger, CancellationToken ct)
+        ILogger<Program> logger, IConfiguration config, CancellationToken ct)
     {
         var userId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        // Checked before the code is spent: a child needs their own approved account first.
+        if (body.BeneficiaryChildId is { } childId && config.GetValue("ChildAccounts:Enabled", false)
+            && await ChildAccountProblem(childId, userId, httpFactory, ct) is { } problem)
+            return problem;
         var accountRef = user.FindFirstValue("viewtrade_account")
             ?? throw new InvalidOperationException("KycApproved policy guarantees this claim.");
 
@@ -263,6 +268,28 @@ public static class GiftingEndpoints
         await NotifyGiver(result.Value.GiftId, db, httpFactory, logger, ct);
         return Results.Ok(result.Value);
     }
+
+    private static async Task<IResult?> ChildAccountProblem(Guid childId, Guid userId, IHttpClientFactory httpFactory, CancellationToken ct)
+    {
+        static IResult Refuse(int status, string code, string message) =>
+            Results.Json(new { error = new { code, message } }, statusCode: status);
+        try
+        {
+            var response = await httpFactory.CreateClient("brokerage").GetAsync($"/internal/v1/child-accounts/{childId}?userId={userId}", ct);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return Refuse(404, "child.not_found", "That child isn't in your family.");
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ChildAccountState>(ct) is { } state)
+                return state.Approved ? null : Refuse(409, "child.account_required", "This child needs their own approved share account before they can receive shares.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                   || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            // Falls through to "couldn't check".
+        }
+        return Refuse(503, "child.account_unknown", "We couldn't check the child's account just now. Your gift is safe — please try again.");
+    }
+
+    private sealed record ChildAccountState(bool Approved);
 
     /// <summary>Emails the buyer that their gift was claimed. Never fails the claim, which is already committed.</summary>
     private static async Task NotifyGiver(Guid giftId, Infrastructure.Persistence.GiftingDbContext db,

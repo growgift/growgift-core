@@ -17,7 +17,10 @@ public sealed class OnboardingApplication
     private OnboardingApplication() { } // EF
 
     public Guid Id { get; private set; }
+    /// <summary>Whose account this is: the GrowGift user, or for a child's account the child's id.</summary>
     public Guid UserId { get; private set; }
+    /// <summary>Set only on a child's account: the parent who is the applicant and holds it as custodian.</summary>
+    public Guid? CustodianUserId { get; private set; }
     public OnboardingStatus Status { get; private set; }
     public string? ViewTradeFormSessionRef { get; private set; } // legacy — superseded by the fields below, kept so the existing DB column isn't orphaned
     public long? ViewTradeUmaUserId { get; private set; }
@@ -49,6 +52,23 @@ public sealed class OnboardingApplication
         CreatedAtUtc = DateTimeOffset.UtcNow,
         UpdatedAtUtc = DateTimeOffset.UtcNow,
     };
+
+    /// <summary>
+    /// A second application under the custodian's own ViewTrade user, for shares they hold for one child. The
+    /// custodian is the applicant; nothing about the child is sent to ViewTrade. Their earlier answers are copied so
+    /// they only need checking. Signatures, agreements and documents are not: those are given again.
+    /// </summary>
+    public static OnboardingApplication StartForChild(Guid childId, OnboardingApplication custodian)
+    {
+        if (custodian.CustodianUserId is not null) throw new InvalidOperationException("A child's account can't be a custodian.");
+        var application = Start(childId);
+        application.CustodianUserId = custodian.UserId;
+        application.ViewTradeUmaUserId = custodian.ViewTradeUmaUserId;
+        static bool Reusable(string id) => !id.Contains("signature") && !id.Contains("legalese") && !id.Contains("acknowledgment");
+        foreach (var (id, value) in custodian.Answers.Where(a => Reusable(a.Key))) application._answers[id] = value;
+        foreach (var (id, values) in custodian.MultiAnswers.Where(a => Reusable(a.Key))) application._multiAnswers[id] = [.. values];
+        return application;
+    }
 
     public Result SetAnswer(string systemIdentifier, string value)
     {

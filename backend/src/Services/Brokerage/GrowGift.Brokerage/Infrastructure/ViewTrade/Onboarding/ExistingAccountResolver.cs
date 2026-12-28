@@ -41,6 +41,9 @@ public interface IExistingAccountStore
     Task LinkAsync(Guid userId, ExistingViewTradeApplication application, CancellationToken ct);
     /// <summary>Re-announce an already-approved local account (idempotent downstream).</summary>
     Task ReannounceAsync(Guid userId, string accountRef, CancellationToken ct);
+    /// <summary>ViewTrade application ids of this user's children's accounts, which are never the user's own account.</summary>
+    Task<IReadOnlyCollection<long>> ChildApplicationIdsAsync(Guid userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyCollection<long>>([]);
 }
 
 /// <summary>
@@ -184,7 +187,9 @@ public sealed class ExistingAccountResolver(
             return new(ExistingAccountDecision.Ambiguous);
         }
 
-        var apps = await applications.ListApplicationsForKnownUserAsync(umaUserId, ct);
+        var children = await store.ChildApplicationIdsAsync(userId, ct);
+        var apps = (await applications.ListApplicationsForKnownUserAsync(umaUserId, ct))
+            .Where(a => !children.Contains(a.ApplicationId)).ToList();
         var (decision, basis) = ExistingAccountEvaluator.Evaluate(apps);
 
         // What ViewTrade offered and what was decided, with account numbers masked, so a wrong link can be traced.

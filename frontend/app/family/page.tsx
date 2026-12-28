@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
+import { childAccountView, childOnboardingUrl } from "@/lib/childAccounts";
 import { Modal, AddChildModal } from "@/components/FamilyModals";
 
 type ChildRow = Awaited<ReturnType<typeof api.listChildren>>[number];
@@ -28,6 +30,8 @@ export default function FamilyDashboard() {
   const [showAddChild, setShowAddChild] = useState(false);
   const [showAddPartner, setShowAddPartner] = useState(false);
   const [addTaskFor, setAddTaskFor] = useState<ChildRow | null>(null);
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.getChildAccounts>> | null>(null);
+  const [removing, setRemoving] = useState<{ kind: "child" | "partner"; id: string; name: string } | null>(null);
   const [becomingParent, setBecomingParent] = useState(false);
   // Tracks the promotion locally rather than waiting for a full page
   // reload — api.becomeParent() already refreshes the stored token, but
@@ -41,6 +45,8 @@ export default function FamilyDashboard() {
       setChildren(childList);
       setPartners(family.partners);
       setError(null);
+      // Separate from the tree itself: the family still shows if the brokerage service is down.
+      api.getChildAccounts().then(setAccounts).catch(() => setAccounts(null));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't load your family right now.");
     }
@@ -126,6 +132,13 @@ export default function FamilyDashboard() {
           {partners.map((p) => (
             <span key={p.id} className="rounded-full bg-sand-soft px-4 py-1.5 text-sm font-semibold">
               {p.email}
+              <button
+                onClick={() => setRemoving({ kind: "partner", id: p.id, name: p.email })}
+                aria-label={`Remove ${p.email}`}
+                className="ml-2 text-ink/50 hover:text-red-700"
+              >
+                ×
+              </button>
             </span>
           ))}
         </div>
@@ -168,8 +181,32 @@ export default function FamilyDashboard() {
                     <p className="text-xs text-ink/50 font-mono mt-0.5">Kids&apos; login code: {child.loginCode}</p>
                   )}
                 </div>
-                <p className="font-mono text-xl font-semibold text-bronze">${total.toFixed(2)}</p>
+                <div className="text-right">
+                  <p className="font-mono text-xl font-semibold text-bronze">${total.toFixed(2)}</p>
+                  {child.canRemove && (
+                    <button
+                      onClick={() => setRemoving({ kind: "child", id: child.id, name: child.name })}
+                      className="text-xs font-semibold text-red-700 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </header>
+
+              {accounts?.enabled && (
+                <div className="px-6 py-3 border-b-[1.5px] border-ink/10 text-sm">
+                  {childAccountView(accounts.accounts, child.id) === "approved" ? (
+                    <p>✓ Share account open — {child.name} can receive shares.</p>
+                  ) : childAccountView(accounts.accounts, child.id) === "waiting" ? (
+                    <p>⏳ Share account application waiting for verification.</p>
+                  ) : (
+                    <Link href={childOnboardingUrl(child, "/family")} className="font-semibold text-bronze hover:underline">
+                      Open a share account for {child.name}
+                    </Link>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 divide-x divide-ink/10">
                 {jarMeta.map((j) => (
@@ -224,10 +261,55 @@ export default function FamilyDashboard() {
 
       {showAddChild && <AddChildModal onClose={() => setShowAddChild(false)} onDone={load} />}
       {showAddPartner && <AddPartnerModal onClose={() => setShowAddPartner(false)} onDone={load} />}
+      {removing && <RemoveModal target={removing} onClose={() => setRemoving(null)} onDone={load} />}
       {addTaskFor && (
         <AddTaskModal child={addTaskFor} onClose={() => setAddTaskFor(null)} onDone={load} />
       )}
     </div>
+  );
+}
+
+function RemoveModal({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: { kind: "child" | "partner"; id: string; name: string };
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await (target.kind === "child" ? api.removeChild(target.id) : api.removePartner(target.id));
+      await onDone();
+      onClose();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't remove them right now. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`Remove ${target.name}?`} onClose={onClose}>
+      <p className="text-sm text-ink/70">
+        {target.kind === "child"
+          ? "This deletes their profile, login code and chores. It can't be undone."
+          : "They'll no longer be part of your family tree. Their own GrowGift account isn't affected."}
+      </p>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <button
+        onClick={remove}
+        disabled={busy}
+        className="w-full rounded-full bg-red-700 text-white py-3 font-semibold disabled:opacity-40"
+      >
+        {busy ? "Removing…" : "Remove"}
+      </button>
+    </Modal>
   );
 }
 

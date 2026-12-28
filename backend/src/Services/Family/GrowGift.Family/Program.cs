@@ -28,6 +28,8 @@ builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<Pr
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddHttpClient("identity", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:IdentityBaseUrl"] ?? "http://localhost:5001"));
+builder.Services.AddHttpClient("brokerage", c =>
+    c.BaseAddress = new Uri(builder.Configuration["Services:BrokerageBaseUrl"] ?? "http://localhost:5004"));
 builder.Services.AddHttpClient("gifting", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:GiftingBaseUrl"] ?? "http://localhost:5003"));
 

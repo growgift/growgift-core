@@ -313,6 +313,18 @@ public static class IdentityEndpoints
             return Results.Ok(new { userId = result.Value.Id, loginCode });
         });
 
+        // Called by Family when a parent removes a child. Only ever deletes a child login; an already
+        // missing one counts as done, so Family can safely repeat the call.
+        v1.MapDelete("/internal/v1/child-accounts/{userId:guid}", async (Guid userId, IdentityDbContext db, CancellationToken ct) =>
+        {
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null) return Results.NoContent();
+            if (user.Role != UserRole.Child) return Results.Conflict();
+            db.Users.Remove(user);
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
         // Called by Family when a parent adds a partner by email — finds
         // the existing account and promotes it to role=parent so it passes
         // the existing "Parent" policy on its next login. Doesn't create an

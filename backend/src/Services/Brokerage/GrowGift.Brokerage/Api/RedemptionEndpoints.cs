@@ -75,7 +75,7 @@ public static class RedemptionEndpoints
 
         try
         {
-            var r = await buyer.BuyAsync(new RedemptionRequest(row.GiftId, row.RecipientUserId, row.Symbol, row.NotionalAmount, row.Currency, row.AccountRef), suffix, ct);
+            var r = await buyer.BuyAsync(new RedemptionRequest(row.GiftId, row.RecipientUserId, row.Symbol, row.NotionalAmount, row.Currency, row.AccountRef, row.BeneficiaryChildId), suffix, ct);
             row.OrderState = r.State;
             if (r.Account is not null) row.AccountRef = r.Account;
             row.BrokerOrderRef = r.OrderRef;

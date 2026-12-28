@@ -261,7 +261,11 @@ function Onboarding() {
   const session = useRequireAuth();
   const router = useRouter();
   const params = useSearchParams();
-  const then = safeInternalPath(params.get("then"), "/redeem?resume=1");
+  // Set when the application is for a child's account; the person filling it in is still the applicant.
+  const childId = params.get("childId") ?? undefined;
+  const childName = params.get("name") || "your child";
+  const then = safeInternalPath(params.get("then"), childId ? "/family" : "/redeem?resume=1");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [step, setStep] = useState(0);
 
@@ -292,7 +296,7 @@ function Onboarding() {
   useEffect(() => {
     if (!session) return;
     api
-      .getOnboarding()
+      .getOnboarding(childId)
       .then((app) => {
         setAnswers(app.answers);
         setMultiAnswers(app.multiAnswers);
@@ -301,9 +305,12 @@ function Onboarding() {
           setResult({ status: app.status, accountRef: app.accountRef ?? "" });
         }
       })
-      .catch(() => {})
+      .catch((e) => {
+        // A child's application can be refused outright; don't show a form that can't be saved.
+        if (childId) setLoadError(e instanceof ApiError ? e.message : "We couldn't open this application. Please try again.");
+      })
       .finally(() => setLoading(false));
-  }, [session]);
+  }, [session, childId]);
 
   // What we already know from sign-up is filled in and shown for checking; "Edit" unlocks it.
   const [known, setKnown] = useState<Record<string, string>>({});
@@ -385,8 +392,8 @@ function Onboarding() {
 
       if (step === 0 && answers[MOBILE]) currentMulti.push({ systemIdentifier: "applicant.primary.phone.type", values: ["Mobile phone"] });
 
-      if (current.length) await api.saveOnboardingAnswers(current);
-      if (currentMulti.length) await api.saveOnboardingAnswers(currentMulti);
+      if (current.length) await api.saveOnboardingAnswers(current, childId);
+      if (currentMulti.length) await api.saveOnboardingAnswers(currentMulti, childId);
       setStep((s) => Math.min(steps.length, s + 1));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't save — try again.");
@@ -399,7 +406,7 @@ function Onboarding() {
     setBusy(true);
     setError(null);
     try {
-      await api.uploadOnboardingDocument(id, file);
+      await api.uploadOnboardingDocument(id, file, childId);
       setUploaded((u) => new Set(u).add(id));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Upload failed — try again.");
@@ -415,11 +422,12 @@ function Onboarding() {
       // Auto-defaulted, not-user-facing answers (see AUTO_ANSWERS comment).
       await api.saveOnboardingAnswers(
         Object.entries(AUTO_ANSWERS).map(([systemIdentifier, value]) => ({ systemIdentifier, value })),
+        childId,
       );
       for (const a of agreements) {
-        await api.saveOnboardingAnswers([{ systemIdentifier: a.id, value: agreed.has(a.id) ? a.viewTradeLabel : "" }]);
+        await api.saveOnboardingAnswers([{ systemIdentifier: a.id, value: agreed.has(a.id) ? a.viewTradeLabel : "" }], childId);
       }
-      const submitted = await api.submitOnboarding();
+      const submitted = await api.submitOnboarding(childId);
       setResult(submitted);
     } catch (e) {
       const message =
@@ -441,6 +449,17 @@ function Onboarding() {
   }
 
   if (!session || loading) return null;
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-xl px-5 py-20 text-center space-y-6">
+        <p role="alert" className="text-ink/80">{loadError}</p>
+        <button onClick={() => router.push(then)} className="rounded-full border-[1.5px] border-ink px-8 py-3 font-semibold">
+          Go back
+        </button>
+      </div>
+    );
+  }
 
   if (result) {
     return (
@@ -473,7 +492,9 @@ function Onboarding() {
         </h1>
         {step === 0 && (
           <p className="mt-2 text-sm text-ink/70">
-            These details are about you, the adult who holds the account, not your child.
+            {childId
+              ? `This opens a separate share account for ${childName}, which you hold for them. You are the applicant, so these details are about you. Check what we've filled in, then upload your documents and sign again.`
+              : "These details are about you, the adult who holds the account, not your child."}
           </p>
         )}
       </div>

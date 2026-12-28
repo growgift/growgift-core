@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
 import { actionFor, needsBrokerageCheck, STATUS_UNAVAILABLE, waitForApproval, type GateAction } from "@/lib/brokerageGate";
 import { AddChildModal } from "@/components/FamilyModals";
+import { childAccountView, childOnboardingUrl } from "@/lib/childAccounts";
 import { Confetti, SpinningText } from "@/components/Celebration";
 import { screenerRows } from "@/lib/screener";
 import { clearPending, loadPending, savePending } from "@/lib/redemption";
@@ -62,6 +63,21 @@ function RedeemForm() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [familyChildren, setFamilyChildren] = useState<{ id: string; displayName: string }[] | null>(null);
   const [showAddMember, setShowAddMember] = useState(false);
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.getChildAccounts>> | null>(null);
+  useEffect(() => {
+    // If this can't be read the server still checks before a child's gift is claimed.
+    if (phase === "recipient") api.getChildAccounts().then(setAccounts).catch(() => setAccounts(null));
+  }, [phase]);
+
+  /** A child needs their own share account first, when the platform uses them. */
+  function chooseChild(child: { id: string; displayName: string }) {
+    if (accounts?.enabled && childAccountView(accounts.accounts, child.id) !== "approved") {
+      savePending(code);
+      router.push(childOnboardingUrl({ id: child.id, name: child.displayName }, REDEEM_RESUME_PATH));
+      return;
+    }
+    void proceedToClaim(child.id);
+  }
   const [result, setResult] = useState<{ symbol: string; amount: number; currency: string } | null>(null);
 
   const typed = normalize(raw);
@@ -431,11 +447,17 @@ function RedeemForm() {
             <ul className="ml-6 border-l-2 border-ink/20">
               {familyChildren?.map((c) => (
                 <li key={c.id} className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20">
-                  <button onClick={() => proceedToClaim(c.id)} disabled={busy} className={`${treeCard} bg-white`}>
+                  <button onClick={() => chooseChild(c)} disabled={busy} className={`${treeCard} bg-white`}>
                     <span aria-hidden="true" className="text-2xl">🧒</span>
                     <span>
                       <span className="block font-semibold">{c.displayName}</span>
-                      <span className="block text-sm text-ink/60">Shares held on their behalf</span>
+                      <span className="block text-sm text-ink/60">
+                        {accounts?.enabled && childAccountView(accounts.accounts, c.id) !== "approved"
+                          ? childAccountView(accounts.accounts, c.id) === "waiting"
+                            ? "Share account waiting for verification"
+                            : "Open their share account first"
+                          : "Shares held on their behalf"}
+                      </span>
                     </span>
                   </button>
                 </li>
