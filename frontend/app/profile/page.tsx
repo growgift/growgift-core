@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api, type BuyerOrderSummary } from "@/lib/api";
 import type { SubscriptionView } from "@/lib/billing";
 import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { useRequireAuth } from "@/lib/auth";
 import { PortfolioView } from "@/components/PortfolioView";
+import { AccountDetails } from "@/components/AccountDetails";
+import { activeTab, profileTabs } from "@/lib/profileTabs";
 import { SellDialog } from "@/components/SellDialog";
 import { sellUnavailableReason } from "@/lib/trading";
 import { parseSession } from "@/lib/auth";
@@ -33,8 +35,17 @@ type PortfolioData = {
 };
 
 export default function ProfilePage() {
+  return (
+    <Suspense>
+      <Profile />
+    </Suspense>
+  );
+}
+
+function Profile() {
   const session = useRequireAuth();
   const router = useRouter();
+  const requestedTab = useSearchParams().get("tab");
 
   const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
   const [given, setGiven] = useState<BuyerOrderSummary[] | null>(null);
@@ -141,256 +152,283 @@ export default function ProfilePage() {
 
   if (!session) return null;
 
+  const tabs = profileTabs(session.role, subscription?.required === true);
+  const tab = activeTab(requestedTab, tabs);
+  const itemCls = "block whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition";
+
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16 space-y-12">
+    <div className="mx-auto max-w-5xl px-5 py-12 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10">
       {sellTarget && <SellDialog holding={sellTarget} onClose={() => setSellTarget(null)} onChanged={refreshAfterSell} />}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-5xl font-semibold">My profile</h1>
+
+      <nav aria-label="My account" className="mb-8 flex gap-2 overflow-x-auto md:mb-0 md:flex-col md:self-start md:sticky md:top-6">
+        {tabs.map((t) => (
+          <Link
+            key={t.id}
+            href={`/profile?tab=${t.id}`}
+            scroll={false}
+            aria-current={t.id === tab ? "page" : undefined}
+            className={`${itemCls} ${t.id === tab ? "bg-ink text-canvas" : "hover:bg-sand-soft"}`}
+          >
+            {t.label}
+          </Link>
+        ))}
         <button
           onClick={() => {
             api.logout();
             router.push("/");
           }}
-          className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition"
+          className={`${itemCls} text-left text-bronze hover:bg-sand-soft md:mt-4 md:border-t md:border-ink/10`}
         >
           Sign out
         </button>
-      </div>
+      </nav>
 
-      {subscription?.required && (
-        <section className="space-y-3">
-          <h2 className="font-display text-2xl font-semibold">Subscription</h2>
-          <SubscriptionCard view={subscription} />
-        </section>
-      )}
+      <div className="min-w-0 space-y-12">
+        {(tab === "profile" || tab === "password") && <AccountDetails view={tab} />}
 
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">Portfolio</h2>
-        {process.env.NODE_ENV !== "production" && (
-          <div className="text-xs">
-            <button
-              type="button"
-              className="rounded-full border border-ink/30 px-3 py-1 font-semibold hover:bg-ink/5"
-              onClick={() => {
-                setDiag("Checking…");
-                api.diagnoseTrading().then((r) => setDiag(JSON.stringify(r, null, 2))).catch((e) => setDiag(`Check failed: ${e?.message ?? e}`));
-              }}
-            >
-              Check ViewTrade connection (dev)
-            </button>
-            {diag ? <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-ink/5 p-3">{diag}</pre> : null}
-          </div>
+        {tab === "subscription" && subscription && (
+          <section className="space-y-3">
+            <h2 className="font-display text-2xl font-semibold">Subscription</h2>
+            <SubscriptionCard view={subscription} />
+          </section>
         )}
-        {syncNote && <p className="text-sm text-ink/70">{syncNote}</p>}
-        {portfolioError ? (
-          <p className="text-sm text-red-700">{portfolioError}</p>
-        ) : portfolio === null ? (
-          <p className="text-sm text-ink/50">Loading…</p>
-        ) : linkNote ? (
-          <p className="text-sm text-ink/70">
-            {linkNote.text}
-            {linkNote.cta ? (
-              <>
-                {" "}
-                <Link href={linkNote.cta.href} className="font-semibold text-bronze hover:underline">
-                  {linkNote.cta.label}
-                </Link>
-                .
-              </>
-            ) : null}
-          </p>
-        ) : portfolio.recognised === false ? (
-          <div className="space-y-2 text-sm text-ink/70">
-            <p>ViewTrade answered, but in a format we don&apos;t recognise yet.</p>
-            {portfolio.raw ? (
-              <pre className="max-h-64 overflow-auto rounded-xl bg-ink/5 p-3 text-xs">{portfolio.raw}</pre>
-            ) : null}
-          </div>
-        ) : portfolio.holdings.length === 0 ? (
-          <p className="text-sm text-ink/70">No holdings yet.</p>
-        ) : (
-          <PortfolioView
-            holdings={portfolio.holdings}
-            onSell={setSellTarget}
-            sellUnavailable={sellUnavailableReason(trade?.canTrade ?? null, trade?.reason)}
-          />
-        )}
-      </section>
 
-      {(openOrdersError || (openOrders && openOrders.length > 0)) && (
-        <section className="space-y-3">
-          <h2 className="font-display text-2xl font-semibold">Open orders</h2>
-          {openOrdersError ? (
-            <p className="text-sm text-red-700">{openOrdersError}</p>
-          ) : (
-            <>
-              <p className="text-sm text-ink/70">{OPEN_ORDERS_EXPLAINER}</p>
-              <div className="divide-y divide-ink/10 rounded-2xl border-[1.5px] border-ink bg-white">
-                {openOrders!.map((o) => (
-                  <div key={o.orderRef} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm">
-                    <span className="font-bold">{describeOrder(o)}</span>
-                    <span className="rounded-full bg-sand/40 px-2 py-0.5 text-xs font-semibold">Open — waiting to fill</span>
-                    {o.quantity != null && o.orderType.toLowerCase() === "notional" && (
-                      <span className="text-xs text-ink/60">≈ {o.quantity.toFixed(5)} shares{o.expectedPrice ? ` at ~${o.expectedPrice.toFixed(2)}` : ""}</span>
-                    )}
-                    <span className="w-full text-xs text-ink/50">
-                      ViewTrade order {o.orderRef}{o.validity ? ` · ${o.validity}` : ""}{openOrderTiming(o) ? ` · ${openOrderTiming(o)}` : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      )}
-
-      {purchases && purchases.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-display text-2xl font-semibold">Share purchases from redeemed gifts</h2>
-          <div className="divide-y divide-ink/10 rounded-2xl border-[1.5px] border-ink bg-white">
-            {purchases.map((p) => {
-              const st = redemptionStateLabel(p.state);
-              return (
-                <div key={p.giftId} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
-                  <span className="font-bold">{p.symbol}</span>
-                  <span className="font-mono">{p.currency} {p.amount.toFixed(2)}{p.usdAmount ? ` (US$${p.usdAmount.toFixed(2)})` : ""}</span>
-                  <span className={st.tone === "ok" ? "text-bronze" : st.tone === "bad" ? "text-red-700" : "text-ink/70"}>{st.text}</span>
-                  {(p.orderRef || p.account) && (
-                    <span className="w-full text-xs text-ink/50">
-                      {p.orderRef ? `ViewTrade order ${p.orderRef}` : "No order reference"}
-                      {p.account ? ` · account ${p.account}` : ""}
-                    </span>
-                  )}
-                  {p.canRetryIfNoOrderExists && (
-                    <button type="button" disabled={retrying === p.giftId}
-                      className="rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold hover:bg-ink/5 disabled:opacity-50"
-                      title="Development only. Use this only after checking ViewTrade and finding no order for this gift."
-                      onClick={() => void retry(p.giftId, true)}>
-                      {retrying === p.giftId ? "Retrying…" : "I checked — no order exists, buy again (dev)"}
-                    </button>
-                  )}
-                  {p.canRetry && (
-                    <button type="button" disabled={retrying === p.giftId}
-                      className="rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold hover:bg-ink/5 disabled:opacity-50"
-                      onClick={() => void retry(p.giftId)}>
-                      {retrying === p.giftId ? "Retrying…" : "Retry purchase"}
-                    </button>
-                  )}
+        {tab === "portfolio" && (
+          <>
+            <section className="space-y-4">
+              <h2 className="font-display text-2xl font-semibold">Portfolio</h2>
+              {process.env.NODE_ENV !== "production" && (
+                <div className="text-xs">
+                  <button
+                    type="button"
+                    className="rounded-full border border-ink/30 px-3 py-1 font-semibold hover:bg-ink/5"
+                    onClick={() => {
+                      setDiag("Checking…");
+                      api.diagnoseTrading().then((r) => setDiag(JSON.stringify(r, null, 2))).catch((e) => setDiag(`Check failed: ${e?.message ?? e}`));
+                    }}
+                  >
+                    Check ViewTrade connection (dev)
+                  </button>
+                  {diag ? <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-ink/5 p-3">{diag}</pre> : null}
                 </div>
-              );
-            })}
-          </div>
-          {retryMsg && <p className="text-sm text-red-700">{retryMsg}</p>}
-        </section>
-      )}
+              )}
+              {syncNote && <p className="text-sm text-ink/70">{syncNote}</p>}
+              {portfolioError ? (
+                <p className="text-sm text-red-700">{portfolioError}</p>
+              ) : portfolio === null ? (
+                <p className="text-sm text-ink/50">Loading…</p>
+              ) : linkNote ? (
+                <p className="text-sm text-ink/70">
+                  {linkNote.text}
+                  {linkNote.cta ? (
+                    <>
+                      {" "}
+                      <Link href={linkNote.cta.href} className="font-semibold text-bronze hover:underline">
+                        {linkNote.cta.label}
+                      </Link>
+                      .
+                    </>
+                  ) : null}
+                </p>
+              ) : portfolio.recognised === false ? (
+                <div className="space-y-2 text-sm text-ink/70">
+                  <p>ViewTrade answered, but in a format we don&apos;t recognise yet.</p>
+                  {portfolio.raw ? (
+                    <pre className="max-h-64 overflow-auto rounded-xl bg-ink/5 p-3 text-xs">{portfolio.raw}</pre>
+                  ) : null}
+                </div>
+              ) : portfolio.holdings.length === 0 ? (
+                <p className="text-sm text-ink/70">No holdings yet.</p>
+              ) : (
+                <PortfolioView
+                  holdings={portfolio.holdings}
+                  onSell={setSellTarget}
+                  sellUnavailable={sellUnavailableReason(trade?.canTrade ?? null, trade?.reason)}
+                />
+              )}
+            </section>
 
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">Gifts you&apos;ve given</h2>
-        {givenError ? (
-          <p className="text-sm text-red-700">{givenError}</p>
-        ) : given === null ? (
-          <p className="text-sm text-ink/50">Loading…</p>
-        ) : given.length === 0 ? (
-          <p className="text-sm text-ink/70">
-            No gifts yet —{" "}
-            <Link href="/gift/new" className="font-semibold text-bronze hover:underline">
-              send your first one
-            </Link>
-            .
-          </p>
-        ) : (
-          <div className="rounded-2xl border-[1.5px] border-ink bg-white divide-y divide-ink/10">
-            {given.map((o) => {
-              const st = describeGiftOrder(o);
-              const ship = o.deliveryMethod === "Physical" && st.paid ? shipments[o.id] : undefined;
-              const track = safeTrackingUrl(ship?.trackingUrl);
-              const tone = st.tone === "good" ? "text-bronze" : st.tone === "bad" || st.tone === "warn" ? "text-red-700" : "text-ink/70";
-              const box = boxName(o.boxSku);
-              return (
-                <div key={o.id} className="flex flex-col gap-2 px-5 py-4 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-bold">
-                      {o.symbol} for {o.recipientName ?? "someone special"}
-                    </p>
-                    <p className={`font-semibold ${tone}`}>{st.label}</p>
-                    <p className="text-xs text-ink/50">
-                      {o.deliveryMethod === "Physical" ? `📦 ${box ?? "Physical gift box"}` : "📧 Delivered by email"} ·{" "}
-                      {new Date(o.createdAtUtc).toLocaleDateString()} · {orderRef(o.id)}
-                    </p>
-                    {st.next && <p className="text-xs text-ink/70">{st.next}</p>}
-                    {ship && (
-                      <p className="text-xs text-ink/70">
-                        Delivery: {ship.status}
-                        {ship.carrier ? ` · ${ship.carrier}` : ""}
-                        {ship.trackingNumber ? ` · ${ship.trackingNumber}` : ""}
-                        {track && (
-                          <>
-                            {" "}
-                            <a href={track} target="_blank" rel="noopener noreferrer" className="font-semibold text-bronze hover:underline">
-                              Track
-                            </a>
-                          </>
+            {(openOrdersError || (openOrders && openOrders.length > 0)) && (
+              <section className="space-y-3">
+                <h2 className="font-display text-2xl font-semibold">Open orders</h2>
+                {openOrdersError ? (
+                  <p className="text-sm text-red-700">{openOrdersError}</p>
+                ) : (
+                  <>
+                    <p className="text-sm text-ink/70">{OPEN_ORDERS_EXPLAINER}</p>
+                    <div className="divide-y divide-ink/10 rounded-2xl border-[1.5px] border-ink bg-white">
+                      {openOrders!.map((o) => (
+                        <div key={o.orderRef} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm">
+                          <span className="font-bold">{describeOrder(o)}</span>
+                          <span className="rounded-full bg-sand/40 px-2 py-0.5 text-xs font-semibold">Open — waiting to fill</span>
+                          {o.quantity != null && o.orderType.toLowerCase() === "notional" && (
+                            <span className="text-xs text-ink/60">≈ {o.quantity.toFixed(5)} shares{o.expectedPrice ? ` at ~${o.expectedPrice.toFixed(2)}` : ""}</span>
+                          )}
+                          <span className="w-full text-xs text-ink/50">
+                            ViewTrade order {o.orderRef}{o.validity ? ` · ${o.validity}` : ""}{openOrderTiming(o) ? ` · ${openOrderTiming(o)}` : ""}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+
+            {purchases && purchases.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="font-display text-2xl font-semibold">Share purchases from redeemed gifts</h2>
+                <div className="divide-y divide-ink/10 rounded-2xl border-[1.5px] border-ink bg-white">
+                  {purchases.map((p) => {
+                    const st = redemptionStateLabel(p.state);
+                    return (
+                      <div key={p.giftId} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                        <span className="font-bold">{p.symbol}</span>
+                        <span className="font-mono">{p.currency} {p.amount.toFixed(2)}{p.usdAmount ? ` (US$${p.usdAmount.toFixed(2)})` : ""}</span>
+                        <span className={st.tone === "ok" ? "text-bronze" : st.tone === "bad" ? "text-red-700" : "text-ink/70"}>{st.text}</span>
+                        {(p.orderRef || p.account) && (
+                          <span className="w-full text-xs text-ink/50">
+                            {p.orderRef ? `ViewTrade order ${p.orderRef}` : "No order reference"}
+                            {p.account ? ` · account ${p.account}` : ""}
+                          </span>
                         )}
-                      </p>
-                    )}
-                    {st.canShowCode && o.code && (
-                      <p className="text-xs">
-                        {shownCodes.has(o.id) ? (
-                          <span className="font-mono tracking-wide text-bronze">{o.code}</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="font-semibold text-bronze hover:underline"
-                            onClick={() => setShownCodes((prev) => new Set(prev).add(o.id))}
-                          >
-                            Show redemption code
+                        {p.canRetryIfNoOrderExists && (
+                          <button type="button" disabled={retrying === p.giftId}
+                            className="rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold hover:bg-ink/5 disabled:opacity-50"
+                            title="Development only. Use this only after checking ViewTrade and finding no order for this gift."
+                            onClick={() => void retry(p.giftId, true)}>
+                            {retrying === p.giftId ? "Retrying…" : "I checked — no order exists, buy again (dev)"}
                           </button>
                         )}
-                      </p>
-                    )}
-                  </div>
-                  <div className="shrink-0 sm:text-right">
-                    <p className="font-mono">
-                      ${o.amount.toFixed(2)} {o.currency} of {o.symbol}
-                    </p>
-                    {st.paid && o.totalAmount !== o.amount && (
-                      <p className="font-mono text-xs text-ink/50">${o.totalAmount.toFixed(2)} total paid</p>
-                    )}
-                  </div>
+                        {p.canRetry && (
+                          <button type="button" disabled={retrying === p.giftId}
+                            className="rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-semibold hover:bg-ink/5 disabled:opacity-50"
+                            onClick={() => void retry(p.giftId)}>
+                            {retrying === p.giftId ? "Retrying…" : "Retry purchase"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+                {retryMsg && <p className="text-sm text-red-700">{retryMsg}</p>}
+              </section>
+            )}
+          </>
         )}
-      </section>
 
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">Gifts you&apos;ve received</h2>
-        {receivedError ? (
-          <p className="text-sm text-red-700">{receivedError}</p>
-        ) : received === null ? (
-          <p className="text-sm text-ink/50">Loading…</p>
-        ) : received.length === 0 ? (
-          <p className="text-sm text-ink/70">
-            Nothing redeemed yet —{" "}
-            <Link href="/redeem" className="font-semibold text-bronze hover:underline">
-              have a code?
-            </Link>
-          </p>
-        ) : (
-          <div className="rounded-2xl border-[1.5px] border-ink bg-white divide-y divide-ink/10">
-            {received.map((g) => (
-              <div key={g.giftId} className="flex justify-between px-5 py-3 text-sm">
-                <span className="font-bold">{g.symbol}</span>
-                <span className="text-ink/50">{new Date(g.redeemedAtUtc).toLocaleDateString()}</span>
-                <span className="font-mono">
-                  ${g.amount.toFixed(2)} {g.currency}
-                </span>
-              </div>
-            ))}
-          </div>
+        {tab === "gifts" && (
+          <>
+            <section className="space-y-4">
+              <h2 className="font-display text-2xl font-semibold">Gifts you&apos;ve given</h2>
+              {givenError ? (
+                <p className="text-sm text-red-700">{givenError}</p>
+              ) : given === null ? (
+                <p className="text-sm text-ink/50">Loading…</p>
+              ) : given.length === 0 ? (
+                <p className="text-sm text-ink/70">
+                  No gifts yet —{" "}
+                  <Link href="/gift/new" className="font-semibold text-bronze hover:underline">
+                    send your first one
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <div className="rounded-2xl border-[1.5px] border-ink bg-white divide-y divide-ink/10">
+                  {given.map((o) => {
+                    const st = describeGiftOrder(o);
+                    const ship = o.deliveryMethod === "Physical" && st.paid ? shipments[o.id] : undefined;
+                    const track = safeTrackingUrl(ship?.trackingUrl);
+                    const tone = st.tone === "good" ? "text-bronze" : st.tone === "bad" || st.tone === "warn" ? "text-red-700" : "text-ink/70";
+                    const box = boxName(o.boxSku);
+                    return (
+                      <div key={o.id} className="flex flex-col gap-2 px-5 py-4 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-bold">
+                            {o.symbol} for {o.recipientName ?? "someone special"}
+                          </p>
+                          <p className={`font-semibold ${tone}`}>{st.label}</p>
+                          <p className="text-xs text-ink/50">
+                            {o.deliveryMethod === "Physical" ? `📦 ${box ?? "Physical gift box"}` : "📧 Delivered by email"} ·{" "}
+                            {new Date(o.createdAtUtc).toLocaleDateString()} · {orderRef(o.id)}
+                          </p>
+                          {st.next && <p className="text-xs text-ink/70">{st.next}</p>}
+                          {ship && (
+                            <p className="text-xs text-ink/70">
+                              Delivery: {ship.status}
+                              {ship.carrier ? ` · ${ship.carrier}` : ""}
+                              {ship.trackingNumber ? ` · ${ship.trackingNumber}` : ""}
+                              {track && (
+                                <>
+                                  {" "}
+                                  <a href={track} target="_blank" rel="noopener noreferrer" className="font-semibold text-bronze hover:underline">
+                                    Track
+                                  </a>
+                                </>
+                              )}
+                            </p>
+                          )}
+                          {st.canShowCode && o.code && (
+                            <p className="text-xs">
+                              {shownCodes.has(o.id) ? (
+                                <span className="font-mono tracking-wide text-bronze">{o.code}</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="font-semibold text-bronze hover:underline"
+                                  onClick={() => setShownCodes((prev) => new Set(prev).add(o.id))}
+                                >
+                                  Show redemption code
+                                </button>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                        <div className="shrink-0 sm:text-right">
+                          <p className="font-mono">
+                            ${o.amount.toFixed(2)} {o.currency} of {o.symbol}
+                          </p>
+                          {st.paid && o.totalAmount !== o.amount && (
+                            <p className="font-mono text-xs text-ink/50">${o.totalAmount.toFixed(2)} total paid</p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="font-display text-2xl font-semibold">Gifts you&apos;ve received</h2>
+              {receivedError ? (
+                <p className="text-sm text-red-700">{receivedError}</p>
+              ) : received === null ? (
+                <p className="text-sm text-ink/50">Loading…</p>
+              ) : received.length === 0 ? (
+                <p className="text-sm text-ink/70">
+                  Nothing redeemed yet —{" "}
+                  <Link href="/redeem" className="font-semibold text-bronze hover:underline">
+                    have a code?
+                  </Link>
+                </p>
+              ) : (
+                <div className="rounded-2xl border-[1.5px] border-ink bg-white divide-y divide-ink/10">
+                  {received.map((g) => (
+                    <div key={g.giftId} className="flex justify-between px-5 py-3 text-sm">
+                      <span className="font-bold">{g.symbol}</span>
+                      <span className="text-ink/50">{new Date(g.redeemedAtUtc).toLocaleDateString()}</span>
+                      <span className="font-mono">
+                        ${g.amount.toFixed(2)} {g.currency}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
         )}
-      </section>
+      </div>
     </div>
   );
 }

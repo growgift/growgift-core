@@ -520,7 +520,7 @@ function RedeemForm() {
             — this usually takes just a moment.
           </p>
           <Link
-            href="/profile"
+            href="/profile?tab=portfolio"
             className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition-colors"
           >
             See my profile

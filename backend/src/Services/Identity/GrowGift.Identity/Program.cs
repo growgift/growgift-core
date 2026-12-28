@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Confluent.Kafka;
 using GrowGift.Identity.Api;
@@ -49,6 +50,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        // A password change or reset ends older sessions here, so they can't be refreshed.
+        o.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                if (!Guid.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return;
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<IdentityDbContext>();
+                var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ctx.HttpContext.RequestAborted);
+                if (user?.IsTokenStale(ctx.SecurityToken.ValidFrom) == true)
+                    ctx.Fail("Password changed since this token was issued.");
+            }
+        };
     });
 
 builder.Services.AddAuthorizationBuilder()
@@ -88,6 +101,16 @@ if (app.Environment.IsDevelopment())
     {
         // Tables already exist — nothing to do.
     }
+    // CreateTables never alters an existing table (see infra/sql/identity_profile_and_password_reset.sql).
+    bootstrapDb.Database.ExecuteSqlRaw("""
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "FirstName" character varying(60);
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "FamilyName" character varying(60);
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "Phone" character varying(30);
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "DateOfBirth" date;
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "PasswordResetTokenHash" character varying(64);
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "PasswordResetExpiresAtUtc" timestamp with time zone;
+        ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "PasswordChangedAtUtc" timestamp with time zone;
+        """);
 }
 
 app.Use(async (ctx, next) =>

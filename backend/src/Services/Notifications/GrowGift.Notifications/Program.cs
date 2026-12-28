@@ -38,7 +38,8 @@ else
 {
     builder.Services.AddSingleton<ISendGridClient>(sp =>
         new SendGridClient(
-            new HttpClient(new GrowGift.Notifications.LogOnlyEmailHandler(sp.GetRequiredService<ILoggerFactory>().CreateLogger("EmailLog"))),
+            new HttpClient(new GrowGift.Notifications.LogOnlyEmailHandler(sp.GetRequiredService<ILoggerFactory>().CreateLogger("EmailLog"),
+                logResetLinks: builder.Environment.IsDevelopment())),
             new SendGridClientOptions { ApiKey = "log-only" }));
 }
 
@@ -269,6 +270,58 @@ app.MapPost("/internal/v1/notifications/verify-email", async (
     return Results.Ok(new { delivered });
 });
 
+// Whether email really leaves this machine, so Identity doesn't promise a reset link it can't send.
+app.MapGet("/internal/v1/notifications/email-status", () =>
+    Results.Ok(new { delivering = emailMode.Equals("SendGrid", StringComparison.OrdinalIgnoreCase) }));
+
+// Forgotten-password link, sent by Identity.
+app.MapPost("/internal/v1/notifications/password-reset", async (
+    PasswordResetRequest body, ISendGridClient sendGrid, IConfiguration config, ILogger<Program> logger, CancellationToken ct) =>
+{
+    var fromEmail = config["SendGrid:FromAddress"] ?? "gifts@growgift.com.au";
+    var fromName = config["SendGrid:FromName"] ?? "GrowGift";
+
+    var plainText =
+        $"""
+         Someone asked to reset the password for your GrowGift account.
+
+         Choose a new password by opening this link (it works once, for one hour):
+         {body.ResetUrl}
+
+         If this wasn't you, ignore this email and your password stays the same.
+
+         — GrowGift
+         """;
+    var htmlContent =
+        $"""
+         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+           {GrowGiftWordmarkHtml}
+           <h1 style="font-size: 28px;">Reset your password</h1>
+           <p>Someone asked to reset the password for your GrowGift account. The link works once, for one hour.</p>
+           <p style="text-align:center; margin:28px 0;">
+             <a href="{body.ResetUrl}" style="background:#2f6f4f; color:#fff; padding:14px 28px; border-radius:999px; text-decoration:none; font-weight:700;">Choose a new password</a>
+           </p>
+           <p style="font-size:12px; color:#666;">Or paste this link into your browser:<br/>{body.ResetUrl}</p>
+           <p style="color:#999; font-size:12px;">If this wasn't you, ignore this email and your password stays the same.</p>
+         </div>
+         """;
+
+    var message = MailHelper.CreateSingleEmail(
+        from: new EmailAddress(fromEmail, fromName),
+        to: new EmailAddress(body.Email),
+        subject: "Reset your GrowGift password",
+        plainTextContent: plainText,
+        htmlContent: htmlContent);
+
+    var response = await sendGrid.SendEmailAsync(message, ct);
+    if ((int)response.StatusCode >= 400)
+    {
+        logger.LogError("SendGrid rejected a password reset email: {Status}", response.StatusCode);
+        return Results.Problem(statusCode: 502, detail: "Email provider rejected the request.");
+    }
+    return Results.Ok();
+});
+
 // The buyer's "your gift was claimed" email, sent by Gifting after a successful redemption.
 app.MapPost("/internal/v1/notifications/gift-claimed", async (
     GiftClaimedRequest body, ISendGridClient sendGrid, IConfiguration config, ILogger<Program> logger, CancellationToken ct) =>
@@ -376,6 +429,8 @@ public sealed record GiftArrivedRequest(
 public sealed record GiftClaimedRequest(string BuyerEmail, string? RecipientName, string Symbol);
 
 public sealed record VerifyEmailRequest(string Email, string VerificationUrl);
+
+public sealed record PasswordResetRequest(string Email, string ResetUrl);
 
 public sealed record ShipmentUpdateRequest(
     Guid ShipmentId, Guid OrderId, string BuyerEmail, string? RecipientName, string Kind,

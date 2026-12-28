@@ -31,6 +31,20 @@ public sealed class User : AggregateRoot<Guid>
     public DateTimeOffset? EmailVerifiedAtUtc { get; private set; }
     public bool EmailVerified => EmailVerifiedAtUtc is not null;
 
+    // Personal details given at sign-up. All optional: accounts created before they were stored have none.
+    public string? FirstName { get; private set; }
+    public string? FamilyName { get; private set; }
+    public string? Phone { get; private set; }
+    public DateOnly? DateOfBirth { get; private set; }
+
+    public string? PasswordResetTokenHash { get; private set; }
+    public DateTimeOffset? PasswordResetExpiresAtUtc { get; private set; }
+    /// <summary>Tokens issued before this moment are no longer accepted by Identity.</summary>
+    public DateTimeOffset? PasswordChangedAtUtc { get; private set; }
+
+    public static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromHours(1);
+    public static readonly TimeSpan PasswordResetCooldown = TimeSpan.FromMinutes(2);
+
     /// <summary>
     /// Default shipping address for gift boxes bought by this account.
     /// Buyers need one on file before checkout; recipients/parents don't
@@ -88,6 +102,64 @@ public sealed class User : AggregateRoot<Guid>
         user.Raise(new Events.Registered(user.Id, user.Email, user.Role.ToString()));
         return user;
     }
+
+    /// <summary>Blank values clear a field. Anything given must be sensible, and the account holder an adult.</summary>
+    public Result SetPersonalDetails(string? firstName, string? familyName, string? phone, DateOnly? dateOfBirth, DateOnly today)
+    {
+        static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        var (first, family, number) = (Clean(firstName), Clean(familyName), Clean(phone));
+
+        if (first?.Length > 60 || family?.Length > 60)
+            return Result.Failure(Error.Validation("user.name", "Names can be at most 60 characters."));
+        if (number is not null && (number.Length > 30 || number.Count(char.IsAsciiDigit) is < 8 or > 15 ||
+                                   number.Any(c => !(char.IsAsciiDigit(c) || "+()- ".Contains(c)))))
+            return Result.Failure(Error.Validation("user.phone", "Enter a phone number we can reach you on."));
+        if (dateOfBirth is { } dob && (dob > today.AddYears(-18) || dob < today.AddYears(-120)))
+            return Result.Failure(Error.Validation("user.date_of_birth", "Enter your date of birth. You must be 18 or older."));
+
+        (FirstName, FamilyName, Phone, DateOfBirth) = (first, family, number, dateOfBirth);
+        return Result.Success();
+    }
+
+    public void ChangePassword(string newPasswordHash, DateTimeOffset now)
+    {
+        PasswordHash = newPasswordHash;
+        PasswordChangedAtUtc = now;
+        PasswordResetTokenHash = null;
+        PasswordResetExpiresAtUtc = null;
+        FailedLoginCount = 0;
+        LockedUntilUtc = null;
+    }
+
+    /// <summary>
+    /// Stores the hash of an emailed reset token. False (nothing stored) for a child's PIN login, which the
+    /// parent manages, or when a link was sent moments ago, so the form can't be used to flood an inbox.
+    /// </summary>
+    public bool StartPasswordReset(string tokenHashHex, DateTimeOffset now)
+    {
+        if (Role == UserRole.Child) return false;
+        if (PasswordResetExpiresAtUtc is { } expires && expires - PasswordResetLifetime + PasswordResetCooldown > now)
+            return false;
+        PasswordResetTokenHash = tokenHashHex;
+        PasswordResetExpiresAtUtc = now + PasswordResetLifetime;
+        return true;
+    }
+
+    /// <summary>Single use: a successful reset clears the token.</summary>
+    public Result ResetPassword(string tokenHashHex, string newPasswordHash, DateTimeOffset now)
+    {
+        if (PasswordResetTokenHash is null || PasswordResetExpiresAtUtc is not { } expires || expires <= now ||
+            !string.Equals(PasswordResetTokenHash, tokenHashHex, StringComparison.OrdinalIgnoreCase))
+            return Result.Failure(Error.Validation("password.invalid_token", "This reset link is invalid or has expired. Ask for a new one."));
+        ChangePassword(newPasswordHash, now);
+        return Result.Success();
+    }
+
+    /// <summary>True when a token issued at <paramref name="issuedAtUtc"/> predates the last password change.</summary>
+    public bool IsTokenStale(DateTime issuedAtUtc) =>
+        PasswordChangedAtUtc is { } changed &&
+        // Token times have whole-second precision.
+        new DateTimeOffset(issuedAtUtc, TimeSpan.Zero).ToUnixTimeSeconds() < changed.ToUnixTimeSeconds();
 
     public Result SetShippingAddress(ShippingAddress address)
     {

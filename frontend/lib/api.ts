@@ -73,7 +73,14 @@ export type Me = {
   kycStatus: string;
   emailVerified: boolean;
   shippingAddress: ShippingAddress | null;
+  firstName: string | null;
+  familyName: string | null;
+  phone: string | null;
+  /** yyyy-mm-dd */
+  dateOfBirth: string | null;
 };
+
+export type PersonalDetails = Pick<Me, "firstName" | "familyName" | "phone" | "dateOfBirth">;
 
 export type JarKind = "ShortTerm" | "MediumTerm" | "LongTerm";
 
@@ -413,6 +420,26 @@ export const api = {
 
   me() {
     return request<Me>("/auth/me");
+  },
+
+  updateDetails(details: PersonalDetails) {
+    return request<{ message: string }>("/auth/me/details", { method: "PUT", body: JSON.stringify(details) });
+  },
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    const result = await request<{ message: string; accessToken: string }>("/auth/me/password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    setToken(result.accessToken); // the previous token is no longer accepted
+    return result;
+  },
+
+  resetPassword(token: string, newPassword: string) {
+    return request<{ message: string }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, newPassword }),
+    });
   },
 
   /**

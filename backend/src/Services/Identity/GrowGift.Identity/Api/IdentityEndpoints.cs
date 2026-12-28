@@ -23,7 +23,7 @@ public static class IdentityEndpoints
             // Product decision (design review): a shorter password with simple composition rules.
             // Same rule as the web and mobile sign-up forms (lib/signup.ts). Login attempts are rate-limited
             // and accounts lock out after repeated failures, which is what protects a shorter password.
-            if (body.Password.Length < 12)
+            if (body.Password.Length < MinPasswordLength)
                 return Results.BadRequest(new { error = new { code = "user.password_too_short", message = "Password must be at least 12 characters." } });
 
             // Buyer, recipient, and parent are now genuinely distinct roles —
@@ -54,6 +54,10 @@ public static class IdentityEndpoints
             var token = Convert.ToHexString(tokenBytes);
             var tokenHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(tokenBytes));
             user.Value.SetEmailVerificationToken(tokenHash);
+
+            var details = user.Value.SetPersonalDetails(
+                body.FirstName, body.FamilyName, body.Phone, body.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow));
+            if (details.IsFailure) return Results.BadRequest(new { error = new { code = details.Error.Code, message = details.Error.Message } });
 
             db.Users.Add(user.Value);
             await db.SaveChangesAsync(ct);
@@ -211,12 +215,134 @@ public static class IdentityEndpoints
                 role = user.Role.ToString().ToLowerInvariant(),
                 kycStatus = user.Kyc.ToString().ToLowerInvariant(),
                 emailVerified = user.EmailVerified,
+                firstName = user.FirstName,
+                familyName = user.FamilyName,
+                phone = user.Phone,
+                dateOfBirth = user.DateOfBirth,
                 shippingAddress = user.ShippingAddress is null ? null : new ShippingAddressDto(
                     user.ShippingAddress.FullName, user.ShippingAddress.Line1, user.ShippingAddress.Line2,
                     user.ShippingAddress.City, user.ShippingAddress.Region, user.ShippingAddress.PostalCode,
                     user.ShippingAddress.CountryCode, user.ShippingAddress.Phone)
             });
         }).RequireAuthorization("Buyer"); // "Buyer" policy = any authenticated user
+
+        v1.MapPut("/me/details", async ([FromBody] PersonalDetailsRequest body,
+            ClaimsPrincipal principal, IdentityDbContext db, CancellationToken ct) =>
+        {
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null) return Results.NotFound();
+            if (user.Role == UserRole.Child) return Results.Forbid();
+
+            var set = user.SetPersonalDetails(
+                body.FirstName, body.FamilyName, body.Phone, body.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow));
+            if (set.IsFailure) return Results.BadRequest(new { error = new { code = set.Error.Code, message = set.Error.Message } });
+
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { message = "Details saved." });
+        }).RequireAuthorization("Buyer");
+
+        // Signed-in password change. Wrong guesses count towards the same lockout as sign-in, so a borrowed
+        // session can't be used to find the password. 400 (not 401) so the site doesn't treat it as signed out.
+        v1.MapPost("/me/password", async ([FromBody] ChangePasswordRequest body,
+            ClaimsPrincipal principal, IdentityDbContext db, TokenService tokens, CancellationToken ct) =>
+        {
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null) return Results.NotFound();
+            if (user.Role == UserRole.Child) return Results.Forbid();
+
+            var now = DateTimeOffset.UtcNow;
+            if (user.IsLockedOut(now))
+                return Results.BadRequest(new { error = new { code = "password.locked", message = "Too many wrong attempts. Please wait a few minutes and try again." } });
+            if (!PasswordHasher.Verify(body.CurrentPassword ?? "", user.PasswordHash))
+            {
+                user.RecordFailedLogin(now);
+                await db.SaveChangesAsync(ct);
+                return Results.BadRequest(new { error = new { code = "password.wrong_current", message = "Your current password isn't right." } });
+            }
+            if ((body.NewPassword?.Length ?? 0) < MinPasswordLength)
+                return Results.BadRequest(new { error = new { code = "user.password_too_short", message = "Password must be at least 12 characters." } });
+
+            user.ChangePassword(PasswordHasher.Hash(body.NewPassword!), now);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { message = "Password changed.", accessToken = await tokens.IssueAccessTokenAsync(user, db, ct) });
+        }).RequireAuthorization("Buyer");
+
+        // Always the same answer whether or not the address has an account.
+        v1.MapPost("/forgot-password", async ([FromBody] ForgotPasswordRequest body,
+            IdentityDbContext db, IHttpClientFactory httpFactory, IConfiguration config,
+            ILogger<ForgotPasswordRequest> logger, CancellationToken ct) =>
+        {
+            // Say "not available" rather than "sent" when no email can go out. Checked before looking anyone
+            // up, so it says nothing about accounts. In Development the link is in the Notifications log.
+            var isDev = app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment();
+            var delivering = false;
+            try
+            {
+                delivering = (await httpFactory.CreateClient("notifications")
+                    .GetFromJsonAsync<EmailStatus>("/internal/v1/notifications/email-status", ct))?.Delivering ?? false;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not reach Notifications for a password reset");
+                return Results.StatusCode(StatusCodes.Status501NotImplemented);
+            }
+            if (!delivering && !isDev) return Results.StatusCode(StatusCodes.Status501NotImplemented);
+
+            var email = (body.Email ?? "").Trim().ToLowerInvariant();
+            var user = email.Contains('@') ? await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct) : null;
+            if (user is not null)
+            {
+                var tokenBytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+                var tokenHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(tokenBytes));
+                if (user.StartPasswordReset(tokenHash, DateTimeOffset.UtcNow))
+                {
+                    await db.SaveChangesAsync(ct);
+                    var webBase = (config["App:WebBaseUrl"] ?? "http://localhost:3000").TrimEnd('/');
+                    var resetUrl = $"{webBase}/reset-password?token={Convert.ToHexString(tokenBytes)}";
+                    var client = httpFactory.CreateClient("notifications");
+                    var to = user.Email;
+                    var id = user.Id;
+                    // Not awaited: the reply must not be slower for addresses that have an account.
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var res = await client.PostAsJsonAsync("/internal/v1/notifications/password-reset", new { email = to, resetUrl });
+                            if (!res.IsSuccessStatusCode)
+                                logger.LogWarning("Password reset email for {UserId} was not sent: {Status}", id, res.StatusCode);
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning(ex, "Password reset email for {UserId} could not be sent", id);
+                        }
+                    });
+                }
+            }
+            return Results.Ok(new { message = "If an account exists for that email, a reset link is on its way." });
+        });
+
+        v1.MapPost("/reset-password", async ([FromBody] ResetPasswordRequest body,
+            IdentityDbContext db, CancellationToken ct) =>
+        {
+            var invalid = Results.BadRequest(new { error = new { code = "password.invalid_token", message = "This reset link is invalid or has expired. Ask for a new one." } });
+            byte[] tokenBytes;
+            try { tokenBytes = Convert.FromHexString(body.Token ?? ""); }
+            catch (FormatException) { return invalid; }
+            if ((body.NewPassword?.Length ?? 0) < MinPasswordLength)
+                return Results.BadRequest(new { error = new { code = "user.password_too_short", message = "Password must be at least 12 characters." } });
+
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(tokenBytes));
+            var user = await db.Users.FirstOrDefaultAsync(u => u.PasswordResetTokenHash == hash, ct);
+            if (user is null) return invalid;
+
+            var reset = user.ResetPassword(hash, PasswordHasher.Hash(body.NewPassword!), DateTimeOffset.UtcNow);
+            if (reset.IsFailure) return invalid;
+
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { message = "Password changed. You can sign in with it now." });
+        });
 
         v1.MapPut("/me/shipping-address", async ([FromBody] ShippingAddressDto body,
             ClaimsPrincipal principal, IdentityDbContext db, TokenService tokens, CancellationToken ct) =>
@@ -394,7 +520,15 @@ public static class IdentityEndpoints
         string FullName, string Line1, string? Line2, string City,
         string Region, string PostalCode, string CountryCode, string? Phone);
 
-    public sealed record RegisterRequest(string Email, string Password, string? Role, ShippingAddressDto? ShippingAddress);
+    private const int MinPasswordLength = 12;
+
+    public sealed record RegisterRequest(string Email, string Password, string? Role, ShippingAddressDto? ShippingAddress,
+        string? FirstName = null, string? FamilyName = null, string? Phone = null, DateOnly? DateOfBirth = null);
+    public sealed record PersonalDetailsRequest(string? FirstName, string? FamilyName, string? Phone, DateOnly? DateOfBirth);
+    public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+    public sealed record ForgotPasswordRequest(string? Email);
+    public sealed record ResetPasswordRequest(string? Token, string? NewPassword);
+    private sealed record EmailStatus(bool Delivering);
     public sealed record VerifyEmailRequest(string Token);
     private sealed record EmailDelivery(bool Delivered);
     public sealed record LoginRequest(string Email, string Password, string? TotpCode);

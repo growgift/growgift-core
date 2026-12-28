@@ -20,6 +20,10 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             e.HasKey(x => x.Id);
             e.Property(x => x.Email).HasMaxLength(254);
             e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.FirstName).HasMaxLength(60);
+            e.Property(x => x.FamilyName).HasMaxLength(60);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.PasswordResetTokenHash).HasMaxLength(64);
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.Kyc).HasConversion<string>().HasMaxLength(16);
             e.Ignore(x => x.DomainEvents);

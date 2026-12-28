@@ -190,7 +190,7 @@ function Confirmation() {
             </p>
             <p className="text-ink/70 max-w-md mx-auto">
               Check your{" "}
-              <Link href="/profile" className="font-semibold text-bronze hover:underline">
+              <Link href="/profile?tab=gifts" className="font-semibold text-bronze hover:underline">
                 profile page
               </Link>{" "}
               in a few minutes. If it still shows as awaiting payment after that, or you&apos;re unsure whether you
@@ -202,7 +202,7 @@ function Confirmation() {
             <p className="text-ink/70 max-w-md mx-auto">
               Payment is confirmed, but generating {stillPending.length > 1 ? "some codes" : "the code"} is taking
               longer than usual. {stillPending.length > 1 ? "They" : "It"}&apos;ll appear on your{" "}
-              <Link href="/profile" className="font-semibold text-bronze hover:underline">
+              <Link href="/profile?tab=gifts" className="font-semibold text-bronze hover:underline">
                 profile page
               </Link>{" "}
               as soon as ready — no need to keep waiting here.
@@ -218,7 +218,7 @@ function Confirmation() {
 
       <div className="flex flex-wrap justify-center gap-4">
         <Link
-          href="/profile"
+          href="/profile?tab=gifts"
           className="rounded-full bg-brand text-white px-6 py-3 font-semibold hover:bg-brand-deep transition"
         >
           View in My Profile
