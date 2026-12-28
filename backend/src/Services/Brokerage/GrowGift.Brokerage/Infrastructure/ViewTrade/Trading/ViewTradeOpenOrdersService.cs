@@ -37,7 +37,7 @@ public sealed class ViewTradeOpenOrdersService(
     {
         var session = await sessions.GetSessionAsync(userId, email, ct);
         var (status, body) = await GetOnceAsync(session, ct);
-        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        if (ViewTradeSessionService.IsSessionRejected(status))
         {
             sessions.Invalidate(userId);
             session = await sessions.GetSessionAsync(userId, email, ct);

@@ -160,13 +160,13 @@ public sealed class ViewTradeOrderService(
         var session = await getSession(ct);
         var (status, body, sent) = await PostOrderAsync(session, payload, ct);
 
-        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        if (ViewTradeSessionService.IsSessionRejected(status))
         {
             // Rejected at the door → not processed → safe to re-authenticate once and resend.
             sessions.Invalidate(userId);
             session = await getSession(ct);
             (status, body, sent) = await PostOrderAsync(session, payload, ct);
-            if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            if (ViewTradeSessionService.IsSessionRejected(status))
             {
                 sessions.Invalidate(userId);
                 return new OrderOutcome(OrderState.Failed, null, null,

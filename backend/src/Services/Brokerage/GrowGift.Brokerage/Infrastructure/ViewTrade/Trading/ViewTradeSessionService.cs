@@ -140,6 +140,13 @@ public sealed class ViewTradeSessionService(
 
     // ---- helpers -------------------------------------------------------------
 
+    /// <summary>
+    /// ViewTrade refused the session itself, so the request was not processed and it is safe to sign in again and
+    /// resend once. 440 is its "login timed out" reply, which can arrive while our cached copy still looks valid.
+    /// </summary>
+    internal static bool IsSessionRejected(HttpStatusCode? status) =>
+        status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || (int?)status == 440;
+
     private (long UserId, long BranchId) Pick(IReadOnlyList<ViewTradeUserMatch> matches)
     {
         // Only ACTIVE users in GrowGift's configured branch (when configured) are tradeable.

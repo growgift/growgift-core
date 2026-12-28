@@ -133,6 +133,19 @@ public class ViewTradePortfolioServiceTests
     }
 
     [Fact]
+    public async Task Signs_in_again_when_the_session_has_timed_out_with_440()
+    {
+        var n = 0;
+        _vt.Override = p => p == "api/user/portfolio"
+            ? (++n == 1 ? new HttpResponseMessage((HttpStatusCode)440) : FakeViewTrade.Json("[]"))
+            : null;
+        var r = await Svc().GetAsync(User, "a@x.com", default);
+        Assert.True(r.Recognised);
+        Assert.Equal(2, _vt.Calls.Count(c => c.Path == "api/user/portfolio"));
+        Assert.Equal(2, _vt.Calls.Count(c => c.Path == "api/auth/v1/sso/platform"));
+    }
+
+    [Fact]
     public async Task Server_error_surfaces_as_portfolio_exception()
     {
         _vt.Override = p => p == "api/user/portfolio" ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null;
