@@ -32,6 +32,7 @@ export function FamilySection() {
   const [addTaskFor, setAddTaskFor] = useState<ChildRow | null>(null);
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.getChildAccounts>> | null>(null);
   const [removing, setRemoving] = useState<{ kind: "child" | "partner"; id: string; name: string } | null>(null);
+  const [approving, setApproving] = useState<string | null>(null);
   const [becomingParent, setBecomingParent] = useState(false);
   // Tracks the promotion locally rather than waiting for a full page
   // reload — api.becomeParent() already refreshes the stored token, but
@@ -72,12 +73,18 @@ export function FamilySection() {
   }
 
   async function approve(taskId: string) {
+    if (approving) return;
+    setApproving(taskId);
+    let failure: string | null = null;
     try {
       await api.approveTask(taskId);
-      await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Approval failed — try again.");
+      failure = e instanceof ApiError ? e.message : "Approval failed — try again.";
     }
+    // Reload either way, so a chore that is already approved drops off the list instead of keeping its button.
+    await load();
+    if (failure) setError(failure);
+    setApproving(null);
   }
 
   if (!session) return null; // redirecting to login
@@ -219,30 +226,31 @@ export function FamilySection() {
 
               <div className="px-6 py-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-[0.15em] text-ink/50">Chores</p>
+                  <p className="text-sm font-bold uppercase tracking-[0.12em] text-ink/70">Chores</p>
                   <button
                     onClick={() => setAddTaskFor(child)}
-                    className="text-xs font-bold text-bronze hover:underline"
+                    className="rounded-full border-[1.5px] border-ink px-4 py-2 text-base font-bold hover:bg-sand-soft transition"
                   >
                     + Add a chore
                   </button>
                 </div>
                 {child.pendingTasks.length === 0 && (
-                  <p className="text-sm text-ink/50">No open chores. 🌱</p>
+                  <p className="text-base text-ink/70">No open chores. 🌱</p>
                 )}
                 {child.pendingTasks.map((t) => (
                   <div key={t.id} className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold">{t.title}</p>
-                      <p className="text-[11px] text-ink/50">{t.state}</p>
+                      <p className="text-base font-semibold">{t.title}</p>
+                      <p className="text-sm text-ink/60">{t.state}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-sm">${t.reward.toFixed(2)}</span>
+                      <span className="font-mono text-base">${t.reward.toFixed(2)}</span>
                       <button
                         onClick={() => approve(t.id)}
-                        className="rounded-full bg-brand text-white px-4 py-1.5 text-xs font-bold hover:bg-brand-deep transition"
+                        disabled={approving !== null}
+                        className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
                       >
-                        Approve
+                        {approving === t.id ? "Approving…" : "Approve"}
                       </button>
                     </div>
                   </div>

@@ -129,6 +129,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body?.error?.code ?? "unknown", scrubSecrets(body?.error?.message ?? res.statusText));
   }
+  // "No content" replies (approving a chore) have no body to read; parsing one would report success as a failure.
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
