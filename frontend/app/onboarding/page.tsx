@@ -664,8 +664,13 @@ function Onboarding() {
 
       <div className="flex justify-between">
         <button
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-          disabled={step === 0 || busy}
+          // On the first step there is no earlier step, so Back leaves the form for the screen before it.
+          onClick={() => {
+            if (step > 0) setStep(step - 1);
+            else if (window.history.length > 1) router.back();
+            else router.push(then);
+          }}
+          disabled={busy}
           className="rounded-full border-[1.5px] border-ink px-6 py-2.5 font-semibold disabled:opacity-30 hover:bg-sand-soft transition"
         >
           Back

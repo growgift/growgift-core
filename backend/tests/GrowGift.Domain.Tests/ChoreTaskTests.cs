@@ -45,4 +45,24 @@ public class ChoreTaskTests
         task.SubmitForApproval(null).Error.Code.Should().Be("task.proof");
         task.SubmitForApproval("s3://gg-proofs/abc.jpg").IsSuccess.Should().BeTrue();
     }
+
+    [Fact]
+    public void Parent_can_approve_an_open_chore_once()
+    {
+        var parent = Guid.NewGuid();
+        var task = NewTask(parent);
+
+        task.Approve(parent).IsSuccess.Should().BeTrue();
+        task.Approve(parent).Error.Code.Should().Be("task.state");
+    }
+
+    [Fact]
+    public void A_chore_needing_a_photo_cannot_be_approved_without_it()
+    {
+        var parent = Guid.NewGuid();
+        var task = ChoreTask.Create(Guid.NewGuid(), parent, "Clean room", null,
+            Money.Of(5m, "AUD"), DateOnly.FromDateTime(DateTime.UtcNow), TaskRecurrence.OneTime, true).Value;
+
+        task.Approve(parent).Error.Code.Should().Be("task.state");
+    }
 }

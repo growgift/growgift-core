@@ -53,6 +53,9 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
         {
             e.ToTable("jar_entries");
             e.HasKey(x => x.Id);
+            // The id is set in code. Without this EF takes a new entry on a loaded wallet for an existing row,
+            // issues an UPDATE, and approving a chore fails.
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
             e.OwnsOne(x => x.Amount, m =>
             {

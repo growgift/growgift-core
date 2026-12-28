@@ -67,8 +67,11 @@ public sealed class ChoreTask : AggregateRoot<Guid>
     {
         if (approvingParentId != CreatedByParentId)
             return Result.Failure(Error.Forbidden("task.approver", "Only the parent who created this task can approve it."));
-        if (State != TaskState.Submitted)
-            return Result.Failure(Error.Conflict("task.state", $"Task is {State}; only Submitted tasks can be approved."));
+        // A child's login is read-only, so the parent can approve an open chore directly. One that needs a photo
+        // still has to be submitted with it.
+        var approvable = State == TaskState.Submitted || (State == TaskState.Open && !RequiresPhotoProof);
+        if (!approvable)
+            return Result.Failure(Error.Conflict("task.state", $"Task is {State} and can't be approved."));
 
         State = TaskState.Approved;
         ApprovedAtUtc = DateTimeOffset.UtcNow;
@@ -97,7 +100,8 @@ public sealed class ChoreTask : AggregateRoot<Guid>
             TaskRecurrence.Monthly => DueDate.AddMonths(1),
             _ => DueDate
         };
-        return Create(ChildId, CreatedByParentId, Title, Description, Reward,
+        // A copy of the reward: EF can't have two tasks sharing one owned value.
+        return Create(ChildId, CreatedByParentId, Title, Description, Money.Of(Reward.Amount, Reward.Currency),
             nextDue, Recurrence, RequiresPhotoProof).Value;
     }
 

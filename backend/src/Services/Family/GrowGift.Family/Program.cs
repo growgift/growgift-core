@@ -75,6 +75,11 @@ builder.Services.AddAuthorizationBuilder()
 
 builder.Services.AddHealthChecks().AddDbContextCheck<FamilyDbContext>();
 
+// The website sends enum values as text (a chore's repeat option is "OneTime"); without this the request is a
+// bare 400. Same setting as Gifting.
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+
 var app = builder.Build();
 
 // Development only: create this service's tables if EF migrations haven't
