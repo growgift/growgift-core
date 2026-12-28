@@ -306,6 +306,35 @@ public class ExistingAccountEvaluatorTests
         Assert.Equal(ExistingAccountDecision.SkipOnboarding,
             ExistingAccountEvaluator.Evaluate(new[] { B("submitted", null, null), B("whatever", "ORBS-01-004099", "active") }).Decision);
 
+    private static ExistingViewTradeApplication Account(long id, string acct, string? accountStatus) =>
+        new(1, id, "approved", acct, accountStatus);
+
+    [Fact]
+    public void Several_accounts_link_the_only_one_reported_open()
+    {
+        var (decision, basis) = ExistingAccountEvaluator.Evaluate(new[]
+            { Account(1, "ORBS-01-004178", "in_progress"), Account(2, "ORBS-01-004099", "active") });
+        Assert.Equal(ExistingAccountDecision.SkipOnboarding, decision);
+        Assert.Equal("ORBS-01-004099", basis!.AccountRef);
+    }
+
+    [Theory]
+    [InlineData("active", "active")]
+    [InlineData(null, null)]
+    public void Several_accounts_that_cannot_be_told_apart_are_never_guessed(string? first, string? second)
+    {
+        var (decision, basis) = ExistingAccountEvaluator.Evaluate(new[]
+            { Account(1, "ORBS-01-004178", first), Account(2, "ORBS-01-004099", second) });
+        Assert.Equal(ExistingAccountDecision.Ambiguous, decision);
+        Assert.Null(basis);
+    }
+
+    [Fact]
+    public void Repeat_applications_for_the_same_account_are_not_ambiguous() =>
+        Assert.Equal(ExistingAccountDecision.SkipOnboarding,
+            ExistingAccountEvaluator.Evaluate(new[]
+                { Account(1, "ORBS-01-004099", null), Account(2, "orbs-01-004099", null) }).Decision);
+
     [Theory]
     [InlineData("closed")]
     [InlineData("suspended")]

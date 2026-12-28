@@ -63,6 +63,13 @@ public static class ExistingAccountEvaluator
     private static readonly HashSet<string> Closed = new(StringComparer.OrdinalIgnoreCase)
         { "closed", "cancelled", "canceled", "suspended", "restricted" };
 
+    private static readonly HashSet<string> Open = new(StringComparer.OrdinalIgnoreCase)
+        { "approved", "active", "open" };
+
+    private static int DistinctAccounts(IEnumerable<ExistingViewTradeApplication> applications) =>
+        applications.Select(a => (a.AccountRef ?? "").Trim()).Where(r => r.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
     public static AppKind Classify(ExistingViewTradeApplication a)
     {
         var status = (a.Status ?? "").Trim();
@@ -87,8 +94,18 @@ public static class ExistingAccountEvaluator
     public static (ExistingAccountDecision Decision, ExistingViewTradeApplication? Basis) Evaluate(
         IReadOnlyList<ExistingViewTradeApplication> applications)
     {
-        var approved = applications.FirstOrDefault(a => Classify(a) == AppKind.Approved);
-        if (approved is not null) return (ExistingAccountDecision.SkipOnboarding, approved);
+        var approved = applications.Where(a => Classify(a) == AppKind.Approved).ToList();
+        if (approved.Count > 0)
+        {
+            if (DistinctAccounts(approved) <= 1) return (ExistingAccountDecision.SkipOnboarding, approved[0]);
+
+            // Several account numbers: take the one ViewTrade reports as open, but only if exactly one is.
+            // Linking the wrong account sends real orders to it, so otherwise stop and let support choose.
+            var open = approved.Where(a => Open.Contains((a.AccountStatus ?? "").Trim())).ToList();
+            return DistinctAccounts(open) == 1
+                ? (ExistingAccountDecision.SkipOnboarding, open[0])
+                : (ExistingAccountDecision.Ambiguous, null);
+        }
 
         var pending = applications.FirstOrDefault(a => Classify(a) == AppKind.Pending);
         if (pending is not null) return (ExistingAccountDecision.PendingReview, pending);
@@ -169,6 +186,13 @@ public sealed class ExistingAccountResolver(
 
         var apps = await applications.ListApplicationsForKnownUserAsync(umaUserId, ct);
         var (decision, basis) = ExistingAccountEvaluator.Evaluate(apps);
+
+        // What ViewTrade offered and what was decided, with account numbers masked, so a wrong link can be traced.
+        foreach (var a in apps)
+            logger.LogInformation("ViewTrade application {ApplicationId}: account {Account}, status {Status}, account_status {AccountStatus}.",
+                a.ApplicationId, Redemption.RedemptionAccountPicker.Mask(a.AccountRef), a.Status, a.AccountStatus ?? "(none)");
+        logger.LogInformation("Existing-account decision for user {UserId}: {Decision} (application {ApplicationId}).",
+            userId, decision, basis?.ApplicationId);
 
         if (decision == ExistingAccountDecision.SkipOnboarding &&
             await store.IsLinkedToAnotherUserAsync(userId, umaUserId, basis!.AccountRef, ct))
