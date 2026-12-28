@@ -378,7 +378,7 @@ function RedeemForm() {
       {phase === "preview" && preview && (
         <div className="relative space-y-6 text-center">
           {preview.status === "Issued" && <Confetti />}
-          <span className="gift-pop relative text-6xl">🎁</span>
+          <BrandIcon kind={preview.status === "Issued" ? "gift" : "problem"} className="gift-pop relative" />
           <h1 className="relative font-display text-5xl font-semibold">
             {preview.status === "Issued" ? "Here\u2019s what\u2019s inside!" : "Already claimed"}
           </h1>
