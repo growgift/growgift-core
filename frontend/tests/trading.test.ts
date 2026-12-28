@@ -1,27 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateOrderForm, describeState, newIdempotencyKey, ineligibleMessage } from "../lib/trading.ts";
+import { describeState, newIdempotencyKey, ineligibleMessage } from "../lib/trading.ts";
 import { navFor, isRouteAllowedForRole } from "../lib/navigation.ts";
-
-test("valid buy is normalised", () => {
-  const r = validateOrderForm({ side: "BUY", symbol: " aapl ", quantity: "5" });
-  assert.deepEqual(r, { ok: true, symbol: "AAPL", quantity: 5 });
-});
-
-test("rejects bad symbols and quantities", () => {
-  for (const [symbol, quantity] of [["", "1"], ["A A", "1"], ["AAPL;", "1"], ["AAPL", "0"], ["AAPL", "-1"], ["AAPL", "1.5"], ["AAPL", "abc"], ["AAPL", "10001"], ["AAPL", ""]])
-    assert.equal(validateOrderForm({ side: "BUY", symbol, quantity }).ok, false, `${symbol}/${quantity}`);
-});
-
-test("sell is checked against known holdings, but only as a hint", () => {
-  const held = [{ symbol: "IBM", quantity: 3 }];
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "IBM", quantity: "3" }, held).ok, true);
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "IBM", quantity: "4" }, held).ok, false);
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "TSLA", quantity: "1" }, held).ok, false);
-  // No holdings data → don't block; the broker is the authority.
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "TSLA", quantity: "1" }, []).ok, true);
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "TSLA", quantity: "1" }).ok, true);
-});
 
 test("idempotency keys are unique and satisfy the backend's 8-64 [A-Za-z0-9_-] rule", () => {
   const keys = new Set(Array.from({ length: 50 }, newIdempotencyKey));
@@ -53,15 +33,6 @@ test("Buy / Sell is in the signed-in menu only; children cannot open /trade", ()
 
 // ---- selling from My Profile ----
 import { checkSell, quantityForFraction, estimateProceeds, formatQty, sellUnavailableReason } from "../lib/trading.ts";
-
-test("sell: fractional quantities are valid on the sell form (gifted holdings are fractional)", () => {
-  assert.deepEqual(validateOrderForm({ side: "SELL", symbol: "ibm", quantity: "0.02029" }, [{ symbol: "IBM", quantity: 0.02029 }]), { ok: true, symbol: "IBM", quantity: 0.02029 });
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "IBM", quantity: "0.1234567" }).ok, false);
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "IBM", quantity: ".5" }).ok, true);
-  assert.equal(validateOrderForm({ side: "SELL", symbol: "IBM", quantity: "5." }).ok, false);
-  // buying by quantity is still whole shares only
-  assert.equal(validateOrderForm({ side: "BUY", symbol: "IBM", quantity: "0.5" }).ok, false);
-});
 
 test("checkSell: 'all' sells the whole position and sends no typed number", () => {
   assert.deepEqual(checkSell(0.02029, "all", "junk"), { ok: true, quantity: 0.02029, sellAll: true });

@@ -11,23 +11,19 @@ namespace GrowGift.Brokerage.Tests;
 public class TradeOrderValidatorTests
 {
     [Theory]
-    [InlineData("buy", "aapl", 5, true)]
+    [InlineData("sell", "aapl", 5, true)]
     [InlineData("SELL", " IBM ", 1, true)]
-    [InlineData("buy", "BRK.B", 2, true)]
+    [InlineData("sell", "BRK.B", 2, true)]
     [InlineData("hold", "AAPL", 1, false)]
     [InlineData(null, "AAPL", 1, false)]
-    [InlineData("BUY", "", 1, false)]
-    [InlineData("BUY", "AA PL", 1, false)]
-    [InlineData("BUY", "AAPL;DROP", 1, false)]
-    [InlineData("BUY", "AAPL", 0, false)]
-    [InlineData("BUY", "AAPL", -3, false)]
-    [InlineData("BUY", "AAPL", 10001, false)]
+    [InlineData("SELL", "", 1, false)]
+    [InlineData("SELL", "AA PL", 1, false)]
+    [InlineData("SELL", "AAPL;DROP", 1, false)]
+    [InlineData("SELL", "AAPL", 0, false)]
+    [InlineData("SELL", "AAPL", -3, false)]
+    [InlineData("SELL", "AAPL", 10001, false)]
     public void Validates_side_symbol_quantity(string? side, string symbol, int qty, bool ok) =>
         Assert.Equal(ok, TradeOrderValidator.Validate(side, symbol, qty, 10_000).Ok);
-
-    [Fact]
-    public void Rejects_fractional_quantity() =>
-        Assert.Equal("trading.fractional_quantity", TradeOrderValidator.Validate("BUY", "AAPL", 1.5m, 10_000).Code);
 
     [Fact]
     public void Normalises_input()

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using GrowGift.Brokerage.Infrastructure.Fx;
 using GrowGift.Brokerage.Infrastructure.ViewTrade.Trading;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +13,7 @@ namespace GrowGift.Brokerage.Api;
 /// </summary>
 public static class TradingEndpoints
 {
-    public sealed record OrderBody(string? Side, string? Symbol, decimal Quantity, bool SellAll = false);
+    public sealed record OrderBody(string? Side, string? Symbol, decimal Quantity, bool SellAll = false, decimal? Amount = null);
 
     public static IEndpointRouteBuilder MapTradingEndpoints(this IEndpointRouteBuilder app)
     {
@@ -133,6 +134,7 @@ public static class TradingEndpoints
         ViewTradeTradingOptions options,
         IViewTradeOrderService orders,
         IViewTradePortfolioService portfolio,
+        IFxRateProvider fx,
         CancellationToken ct)
     {
         if (!TradeOrderValidator.IsValidIdempotencyKey(idempotencyKey))
@@ -144,7 +146,7 @@ public static class TradingEndpoints
                 ? Problem(503, "trading.unavailable", "Trading is temporarily unavailable.")
                 : Problem(403, $"trading.{reason}", "Your account isn't eligible to trade.");
 
-        var v = TradeOrderValidator.Validate(body?.Side, body?.Symbol, body?.Quantity ?? 0, options.MaxOrderQuantity, body?.SellAll ?? false);
+        var v = TradeOrderValidator.Validate(body?.Side, body?.Symbol, body?.Quantity ?? 0, options.MaxOrderQuantity, body?.SellAll ?? false, body?.Amount);
         if (!v.Ok) return Problem(400, v.Code!, v.Message!);
 
         var sub = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
@@ -177,8 +179,21 @@ public static class TradingEndpoints
                 order = order with { Quantity = plan.Quantity, Notional = plan.Notional };
             }
 
-            var outcome = await orders.PlaceAsync(userId, email, account, order, idempotencyKey!, ct);
-            var payload = new { state = outcome.State.ToString().ToLowerInvariant(), orderRef = outcome.OrderRef, status = outcome.ViewTradeStatus, message = outcome.Message, quantity = order.Quantity > 0 ? (decimal?)order.Quantity : null, symbol = order.Symbol };
+            // A buy arrives in AUD and ViewTrade trades in USD. No trustworthy rate → nothing is sent.
+            decimal? usdAmount = null;
+            if (order.Side == OrderSide.Buy && prior is null)
+            {
+                try { usdAmount = (await fx.ToUsdAsync(order.Notional!.Value, "AUD", ct)).UsdAmount; }
+                catch (FxUnavailableException)
+                {
+                    return Problem(503, "trading.fx_unavailable", "We couldn't get an exchange rate just now, so no order was placed. Please try again shortly.");
+                }
+                order = order with { Notional = usdAmount };
+            }
+
+            // A repeat is answered from the record, so an unconverted amount can never reach ViewTrade.
+            var outcome = prior ?? await orders.PlaceAsync(userId, email, account, order, idempotencyKey!, ct);
+            var payload = new { state = outcome.State.ToString().ToLowerInvariant(), orderRef = outcome.OrderRef, status = outcome.ViewTradeStatus, message = outcome.Message, quantity = order.Quantity > 0 ? (decimal?)order.Quantity : null, symbol = order.Symbol, usdAmount };
             return outcome.State switch
             {
                 OrderState.Rejected => Results.Json(payload, statusCode: 422),

@@ -10,8 +10,6 @@ public class SellValidationTests
         var r = TradeOrderValidator.Validate("SELL", "ibm", 0.02029m, 10_000);
         Assert.True(r.Ok); Assert.Equal(0.02029m, r.Order!.Quantity); Assert.Equal(OrderSide.Sell, r.Order.Side);
     }
-    [Fact] public void Buy_by_quantity_is_still_whole_shares_only() =>
-        Assert.Equal("trading.fractional_quantity", TradeOrderValidator.Validate("BUY", "IBM", 0.5m, 10_000).Code);
     [Fact] public void Sell_precision_is_limited() =>
         Assert.Equal("trading.too_many_decimals", TradeOrderValidator.Validate("SELL", "IBM", 0.1234567m, 10_000).Code);
     [Fact] public void Sell_still_rejects_zero_and_negative()

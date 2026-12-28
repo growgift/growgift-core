@@ -1,98 +1,91 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api, ApiError } from "@/lib/api";
+import { BuyDialog } from "@/components/BuyDialog";
+import { SellDialog } from "@/components/SellDialog";
+import { api } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
-import {
-  describeState,
-  ineligibleMessage,
-  newIdempotencyKey,
-  validateOrderForm,
-  type OrderResult,
-  type Side,
-} from "@/lib/trading";
+import { collections } from "@/lib/collections";
+import { formatMoney, type Holding } from "@/lib/portfolio";
+import { formatPrice, loadPrices, NO_PRICES, type PriceFeed } from "@/lib/prices";
+import { filterRows, screenerRows, type ScreenerQuery } from "@/lib/screener";
+import { tradeRows, type TradeRow } from "@/lib/tradeTable";
+import { formatQty, ineligibleMessage, isValidSymbol, normaliseSymbol } from "@/lib/trading";
 
-type Holding = { symbol: string; quantity: number; marketValue: number | null };
-type Step = "form" | "review" | "submitting" | "result";
+const field = "rounded-xl border-[1.5px] border-ink/20 bg-white px-3 py-2 text-sm focus:border-brand outline-none";
+const buyButton = "rounded-full bg-brand text-white px-5 py-2 text-sm font-semibold hover:bg-brand-deep transition-colors disabled:opacity-40";
+const sellButton = "rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition-colors disabled:opacity-40";
+
+type Target = { side: "BUY" | "SELL"; symbol: string; name: string; holding: Holding | null };
 
 export default function TradePage() {
   const session = useRequireAuth();
 
   const [status, setStatus] = useState<{ canTrade: boolean; reason: string | null } | null>(null);
   const [holdings, setHoldings] = useState<Holding[] | null>(null);
-  const [side, setSide] = useState<Side>("BUY");
-  const [symbol, setSymbol] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [step, setStep] = useState<Step>("form");
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<OrderResult | null>(null);
-  // One key per deliberate attempt: created when the user reaches "review",
-  // kept for any re-send of that same attempt, dropped once a result is shown.
-  const keyRef = useRef<string | null>(null);
-  const inFlight = useRef(false);
+  const [holdingsFailed, setHoldingsFailed] = useState(false);
+  const [feed, setFeed] = useState<PriceFeed>(NO_PRICES);
+  const [q, setQ] = useState<ScreenerQuery>({ text: "", category: "All", kind: "All", sort: "name" });
+  const [ownedOnly, setOwnedOnly] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
+
+  const catalogue = useMemo(() => screenerRows(), []);
+
+  function loadHoldings() {
+    api
+      .portfolio()
+      .then((p) => {
+        setHoldings(p.holdings);
+        setHoldingsFailed(false);
+      })
+      .catch(() => {
+        setHoldings((h) => h ?? []);
+        setHoldingsFailed(true);
+      });
+  }
 
   useEffect(() => {
     if (!session) return;
     api.tradingStatus().then(setStatus).catch(() => setStatus({ canTrade: false, reason: "unavailable" }));
-    api.portfolio().then((p) => setHoldings(p.holdings)).catch(() => setHoldings([]));
-  }, [session]);
+    loadHoldings();
+    loadPrices(catalogue.map((r) => r.symbol)).then(setFeed);
+  }, [session, catalogue]);
 
   if (!session) return null;
 
-  const checked = validateOrderForm({ side, symbol, quantity }, holdings ?? undefined);
-
-  function review() {
-    setError(null);
-    if (!checked.ok) return setError(checked.message);
-    keyRef.current = newIdempotencyKey();
-    setStep("review");
-  }
-
-  async function submit() {
-    if (!checked.ok || inFlight.current || !keyRef.current) return;
-    inFlight.current = true; // a double click can't start a second request
-    setStep("submitting");
-    setError(null);
-    try {
-      const r = await api.placeOrder({ side, symbol: checked.symbol, quantity: checked.quantity }, keyRef.current);
-      setResult(r);
-      setStep("result");
-      keyRef.current = null;
-    } catch (e) {
-      // The backend said nothing was placed (validation, eligibility, session): safe to edit and try again.
-      setError(e instanceof ApiError ? e.message : "Something went wrong. No order was placed.");
-      keyRef.current = null;
-      setStep("form");
-    } finally {
-      inFlight.current = false;
-    }
-  }
-
-  function reset() {
-    setResult(null);
-    setError(null);
-    setQuantity("");
-    setStep("form");
-    api.portfolio().then((p) => setHoldings(p.holdings)).catch(() => {});
-  }
-
+  const canTrade = status?.canTrade === true;
   const blocked = status && !status.canTrade ? ineligibleMessage(status.reason) : null;
-  const view = result ? describeState(result.state) : null;
+  const all = tradeRows(catalogue, holdings ?? []);
+  // filterRows sorts; put owned shares back on top afterwards.
+  const shown = (filterRows(all, q) as TradeRow<Holding>[])
+    .filter((r) => !ownedOnly || r.holding)
+    .sort((a, b) => Number(!a.holding) - Number(!b.holding));
+  const typed = normaliseSymbol(q.text);
+  const unlisted = isValidSymbol(typed) && !all.some((r) => r.symbol === typed);
+
+  function price(r: TradeRow<Holding>) {
+    const last = r.holding?.lastPrice;
+    if (last && last > 0) return <>{formatMoney(last, r.holding?.currency ?? "USD")}</>;
+    const estimate = feed.prices[r.symbol];
+    if (estimate === undefined) return <span className="text-ink/40">—</span>;
+    return (
+      <>
+        ≈ {formatPrice(estimate)}
+        {feed.sample && <span className="ml-1 rounded bg-sand px-1 text-[10px] font-sans uppercase text-ink/60">sample</span>}
+      </>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-xl px-5 py-16 space-y-8">
-      <div>
-        <h1 className="font-display text-5xl font-semibold">Buy / Sell</h1>
-        <p className="mt-2 text-sm text-ink/60">
-          Market orders for US-listed shares through your GrowGift brokerage account.
-        </p>
+    <div className="mx-auto max-w-5xl px-5 py-12 space-y-4">
+      <div className="text-center space-y-1">
+        <h1 className="font-display text-4xl lg:text-5xl font-semibold">Buy / Sell</h1>
+        <p className="text-sm text-ink/60">Market orders for US-listed shares and ETFs through your GrowGift brokerage account.</p>
       </div>
 
-      {status === null ? (
-        <p className="text-sm text-ink/50">Loading…</p>
-      ) : blocked ? (
-        <div className="rounded-2xl border-[1.5px] border-ink bg-white p-5 text-sm space-y-3">
+      {blocked && (
+        <div className="rounded-2xl border-[1.5px] border-ink bg-white p-5 text-sm space-y-2">
           <p>{blocked.text}</p>
           {blocked.href && (
             <Link href={blocked.href} className="font-semibold text-bronze hover:underline">
@@ -100,146 +93,142 @@ export default function TradePage() {
             </Link>
           )}
         </div>
-      ) : step === "result" && result && view ? (
-        <div
-          role="status"
-          className={`rounded-2xl border-[1.5px] border-ink bg-white p-5 space-y-3 ${
-            view.tone === "bad" ? "border-red-700" : ""
-          }`}
-        >
-          <h2 className="font-display text-2xl font-semibold">{view.title}</h2>
-          <p className="text-sm">{result.message}</p>
-          {result.orderRef && (
-            <p className="text-sm">
-              Order reference: <span className="font-mono font-semibold">{result.orderRef}</span>
-            </p>
-          )}
-          {result.status && (
-            <p className="text-sm">
-              Status from ViewTrade: <span className="font-mono">{result.status}</span>
-            </p>
-          )}
-          {result.state === "unconfirmed" && (
-            <p className="text-sm font-semibold text-red-700">
-              Don&apos;t place this order again until you&apos;ve checked it — it may already have been placed.
-            </p>
-          )}
-          <button onClick={reset} className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold">
-            {result.state === "unconfirmed" ? "I've checked — start a new order" : "New order"}
-          </button>
+      )}
+
+      {holdingsFailed && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-700 bg-white p-4 text-sm">
+          <p>We couldn&apos;t load your holdings, so what you own isn&apos;t shown below.</p>
+          <button type="button" onClick={loadHoldings} className={sellButton}>Try again</button>
         </div>
-      ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Order side">
-            {(["BUY", "SELL"] as Side[]).map((s) => (
-              <button
-                key={s}
-                type="button"
-                disabled={step !== "form"}
-                aria-pressed={side === s}
-                onClick={() => setSide(s)}
-                className={`rounded-full border-[1.5px] border-ink py-2 text-sm font-bold ${
-                  side === s ? "bg-ink text-white" : "bg-white"
-                }`}
-              >
-                {s === "BUY" ? "Buy" : "Sell"}
-              </button>
+      )}
+
+      <div className="grid gap-3 rounded-2xl bg-sand p-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
+        <input
+          type="search"
+          value={q.text}
+          onChange={(e) => setQ({ ...q, text: e.target.value })}
+          placeholder="Search by name or ticker"
+          aria-label="Search"
+          className={field}
+        />
+        <select value={q.category} onChange={(e) => setQ({ ...q, category: e.target.value })} aria-label="Category" className={field}>
+          <option value="All">All categories</option>
+          {collections.map((c) => (
+            <option key={c.slug} value={c.name}>{c.name}</option>
+          ))}
+        </select>
+        <select value={q.kind} onChange={(e) => setQ({ ...q, kind: e.target.value as ScreenerQuery["kind"] })} aria-label="Type" className={field}>
+          <option value="All">Shares and ETFs</option>
+          <option value="Share">Shares only</option>
+          <option value="ETF">ETFs only</option>
+        </select>
+        <select value={q.sort} onChange={(e) => setQ({ ...q, sort: e.target.value as ScreenerQuery["sort"] })} aria-label="Sort by" className={field}>
+          <option value="name">Sort by name</option>
+          <option value="symbol">Sort by ticker</option>
+        </select>
+      </div>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={ownedOnly} onChange={(e) => setOwnedOnly(e.target.checked)} />
+        Only show shares I own
+      </label>
+
+      <div className="overflow-x-auto rounded-2xl border border-ink/15 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-sand text-xs uppercase tracking-wider text-ink/70">
+            <tr>
+              <th className="px-4 py-2">Ticker</th>
+              <th className="px-4 py-2">Name</th>
+              <th className="px-4 py-2 hidden md:table-cell">Category</th>
+              <th className="px-4 py-2 text-right">Est. price</th>
+              <th className="px-4 py-2 text-right">You hold</th>
+              <th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.symbol} className={`border-t border-ink/10 ${r.holding ? "bg-sand-soft" : ""}`}>
+                <td className="px-4 py-2 font-mono font-semibold">{r.symbol}</td>
+                <td className="px-4 py-2">
+                  <p className="font-semibold">{r.name}</p>
+                  <p className="text-xs text-ink/60">{r.hook}</p>
+                </td>
+                <td className="px-4 py-2 hidden md:table-cell text-ink/70">{r.category}</td>
+                <td className="px-4 py-2 text-right font-mono whitespace-nowrap">{price(r)}</td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">
+                  {r.holding ? (
+                    <>
+                      <p className="font-mono font-semibold">{formatQty(r.holding.quantity)}</p>
+                      {r.holding.marketValue !== null && (
+                        <p className="text-xs text-ink/60">{formatMoney(r.holding.marketValue, r.holding.currency ?? "USD")}</p>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-ink/40">{holdings === null ? "…" : "—"}</span>
+                  )}
+                </td>
+                <td className="px-4 py-2">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={!canTrade}
+                      onClick={() => setTarget({ side: "BUY", symbol: r.symbol, name: r.name, holding: r.holding })}
+                      className={buyButton}
+                      aria-label={`Buy ${r.name}`}
+                    >
+                      Buy
+                    </button>
+                    {r.holding && (
+                      <button
+                        type="button"
+                        disabled={!canTrade}
+                        onClick={() => setTarget({ side: "SELL", symbol: r.symbol, name: r.name, holding: r.holding })}
+                        className={sellButton}
+                        aria-label={`Sell ${r.name}`}
+                      >
+                        Sell
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
             ))}
-          </div>
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-ink/60">
+                  {ownedOnly && !q.text ? "You don't hold any shares yet." : "Nothing matches. Try a different search or clear the filters."}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
 
-          {side === "SELL" && holdings && holdings.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">Your holdings</p>
-              <div className="flex flex-wrap gap-2">
-                {holdings.map((h) => (
-                  <button
-                    key={h.symbol}
-                    type="button"
-                    disabled={step !== "form"}
-                    onClick={() => {
-                      setSymbol(h.symbol);
-                      setQuantity(String(h.quantity));
-                    }}
-                    className="rounded-full border border-ink/30 bg-white px-3 py-1 text-xs"
-                  >
-                    {h.symbol} · {h.quantity}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+      {unlisted && canTrade && (
+        <button type="button" onClick={() => setTarget({ side: "BUY", symbol: typed, name: "Not in our list", holding: null })} className={sellButton}>
+          Buy {typed} by ticker
+        </button>
+      )}
 
-          <label className="block text-sm font-semibold">
-            Ticker
-            <input
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              disabled={step !== "form"}
-              autoCapitalize="characters"
-              autoComplete="off"
-              placeholder="AAPL"
-              className="mt-1 w-full rounded-xl border-[1.5px] border-ink bg-white px-4 py-2 font-mono uppercase"
-            />
-          </label>
-          <label className="block text-sm font-semibold">
-            {side === "SELL" ? "Quantity (fractions allowed)" : "Quantity (whole shares)"}
-            <input
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              disabled={step !== "form"}
-              inputMode={side === "SELL" ? "decimal" : "numeric"}
-              placeholder="1"
-              className="mt-1 w-full rounded-xl border-[1.5px] border-ink bg-white px-4 py-2 font-mono"
-            />
-          </label>
+      <p className="text-xs text-ink/60">
+        Prices in US$ are ViewTrade&apos;s last price for shares you hold.{" "}
+        {feed.sample
+          ? "Prices marked sample are made up for testing and are not market data. "
+          : "A price isn't shown for other shares yet. "}
+        Orders fill at the market price when they execute.
+      </p>
 
-          {error && (
-            <p role="alert" className="text-sm text-red-700">
-              {error}
-            </p>
-          )}
-
-          {step === "form" ? (
-            <button
-              type="button"
-              onClick={review}
-              className="w-full rounded-full bg-ink py-3 text-sm font-bold text-white"
-            >
-              Review order
-            </button>
-          ) : (
-            checked.ok && (
-              <div className="rounded-2xl border-[1.5px] border-ink bg-white p-5 space-y-4">
-                <p className="text-sm">
-                  <strong>{side === "BUY" ? "Buy" : "Sell"}</strong> {checked.quantity} × <strong>{checked.symbol}</strong>{" "}
-                  at the market price.
-                </p>
-                <p className="text-xs text-ink/60">
-                  Market orders fill at the prevailing price, which may differ from what you last saw. Once placed, an
-                  order can&apos;t be edited here.
-                </p>
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={submit}
-                    disabled={step === "submitting"}
-                    className="flex-1 rounded-full bg-ink py-3 text-sm font-bold text-white disabled:opacity-50"
-                  >
-                    {step === "submitting" ? "Placing…" : `Confirm ${side === "BUY" ? "buy" : "sell"}`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep("form")}
-                    disabled={step === "submitting"}
-                    className="rounded-full border-[1.5px] border-ink px-5 text-sm font-semibold disabled:opacity-50"
-                  >
-                    Edit
-                  </button>
-                </div>
-              </div>
-            )
-          )}
-        </div>
+      {target?.side === "BUY" && (
+        <BuyDialog
+          symbol={target.symbol}
+          name={target.name}
+          lastPrice={target.holding?.lastPrice}
+          onClose={() => setTarget(null)}
+          onChanged={loadHoldings}
+        />
+      )}
+      {target?.side === "SELL" && target.holding && (
+        <SellDialog holding={target.holding} onTradePage onClose={() => setTarget(null)} onChanged={loadHoldings} />
       )}
     </div>
   );

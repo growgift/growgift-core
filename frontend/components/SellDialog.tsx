@@ -22,7 +22,17 @@ type Step = "choose" | "review" | "submitting" | "result";
  * Idempotency-Key; the server checks ViewTrade's own holdings, resolves "sell all" to the exact position and
  * never accepts an account or token from here. A market order is placed (it fills at the market price).
  */
-export function SellDialog({ holding, onClose, onChanged }: { holding: Holding; onClose: () => void; onChanged: () => void }) {
+export function SellDialog({
+  holding,
+  onClose,
+  onChanged,
+  onTradePage = false,
+}: {
+  holding: Holding;
+  onClose: () => void;
+  onChanged: () => void;
+  onTradePage?: boolean;
+}) {
   const [mode, setMode] = useState<SellMode>("all");
   const [input, setInput] = useState("");
   const [step, setStep] = useState<Step>("choose");
@@ -112,7 +122,7 @@ export function SellDialog({ holding, onClose, onChanged }: { holding: Holding; 
               <p className="text-sm font-semibold text-red-700">Don&apos;t sell again until you&apos;ve checked your open orders — this one may already have been placed.</p>
             )}
             {(result.state === "accepted" || result.state === "pending" || result.state === "partiallyfilled") && (
-              <p className="text-xs text-ink/60">It will show under <strong>Open orders</strong> below until it executes. Orders placed when the US market is closed wait for the next session.</p>
+              <p className="text-xs text-ink/60">It will show under <strong>Open orders</strong> {onTradePage ? "on My Profile" : "below"} until it executes. Orders placed when the US market is closed wait for the next session.</p>
             )}
             <button type="button" onClick={close} className="w-full rounded-full bg-ink py-3 text-sm font-bold text-white">Done</button>
           </div>
@@ -188,7 +198,7 @@ export function SellDialog({ holding, onClose, onChanged }: { holding: Holding; 
                 </div>
               )
             )}
-            <p className="text-center text-xs text-ink/50">Or use the <Link href="/trade" className="underline">Buy / Sell page</Link>.</p>
+            {!onTradePage && <p className="text-center text-xs text-ink/50">Or use the <Link href="/trade" className="underline">Buy / Sell page</Link>.</p>}
           </>
         )}
       </div>

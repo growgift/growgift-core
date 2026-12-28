@@ -80,7 +80,14 @@ public static partial class TradeOrderValidator
 
     public static bool IsValidIdempotencyKey(string? key) => key is not null && KeyRegex().IsMatch(key);
 
-    public static Result Validate(string? side, string? symbol, decimal quantity, int maxQuantity, bool sellAll = false)
+    /// <summary>A buy is limited to the same range as the shares in a gift (see CreateGiftOrder), in AUD, inclusive.</summary>
+    public const decimal MinBuyAud = 20m;
+    public const decimal MaxBuyAud = 4_500m;
+
+    /// <param name="amount">For a buy: Australian dollars to spend. The returned order's Notional is still in AUD;
+    /// the caller converts it to US dollars before it is sent.</param>
+    public static Result Validate(string? side, string? symbol, decimal quantity, int maxQuantity, bool sellAll = false,
+        decimal? amount = null)
     {
         OrderSide parsedSide;
         switch (side?.Trim().ToUpperInvariant())
@@ -94,6 +101,21 @@ public static partial class TradeOrderValidator
         if (string.IsNullOrEmpty(sym) || !SymbolRegex().IsMatch(sym))
             return Fail("trading.invalid_symbol", "Enter a valid ticker symbol, e.g. AAPL.");
 
+        if (amount is { } dollars)
+        {
+            if (parsedSide != OrderSide.Buy)
+                return Fail("trading.amount_only_for_buy", "A dollar amount only applies to a buy order.");
+            if (quantity != 0)
+                return Fail("trading.amount_or_quantity", "Send either a dollar amount or a number of shares, not both.");
+            if (dollars < MinBuyAud)
+                return Fail("trading.amount_too_small", $"The smallest buy is A${MinBuyAud:N0}.");
+            if (dollars > MaxBuyAud)
+                return Fail("trading.amount_too_large", $"A buy can't exceed A${MaxBuyAud:N0}.");
+            if (decimal.Round(dollars, 2) != dollars)
+                return Fail("trading.amount_decimals", "Use at most 2 decimal places for the amount.");
+            return new Result(true, null, null, new PlaceOrderRequest(OrderSide.Buy, sym, 0, dollars));
+        }
+
         // "Sell everything": the exact quantity is resolved on the server from ViewTrade's own holdings, so the
         // client never needs (or gets to choose) a number. Only valid for a sell.
         if (sellAll)
@@ -102,20 +124,14 @@ public static partial class TradeOrderValidator
             return new Result(true, null, null, new PlaceOrderRequest(OrderSide.Sell, sym, 0));
         }
 
+        // A buy is always by amount: a number of shares has no known value here, so it couldn't be held to the limits.
+        if (parsedSide == OrderSide.Buy)
+            return Fail("trading.amount_required", "Enter the amount to spend in Australian dollars.");
         if (quantity <= 0)
             return Fail("trading.invalid_quantity", "Quantity must be greater than zero.");
-        if (parsedSide == OrderSide.Buy)
-        {
-            // Buys by quantity stay whole-share (the Postman PlaceEquity contract only shows whole shares; gift
-            // purchases use the separate dollar-amount path).
-            if (quantity != decimal.Truncate(quantity))
-                return Fail("trading.fractional_quantity", "Quantity must be a whole number of shares.");
-        }
-        else if (decimal.Round(quantity, MaxSellDecimals) != quantity)
-        {
-            // Gifted holdings are fractional (e.g. 0.02029), so a sell may be too — but only to a sane precision.
+        // Gifted holdings are fractional (e.g. 0.02029), so a sell may be too — but only to a sane precision.
+        if (decimal.Round(quantity, MaxSellDecimals) != quantity)
             return Fail("trading.too_many_decimals", $"Use at most {MaxSellDecimals} decimal places.");
-        }
         if (quantity > maxQuantity)
             return Fail("trading.quantity_too_large", $"Quantity can't exceed {maxQuantity:N0} shares per order.");
 

@@ -354,7 +354,7 @@ export const api = {
    * user resubmit an order that may in fact have been placed.
    */
   async placeOrder(
-    input: { side: "BUY" | "SELL"; symbol: string; quantity: number; sellAll?: boolean },
+    input: { side: "BUY" | "SELL"; symbol: string; quantity: number; sellAll?: boolean; amount?: number },
     idempotencyKey: string,
   ): Promise<OrderResult> {
     const token = getToken();

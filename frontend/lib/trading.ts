@@ -3,6 +3,8 @@
 // the browser only ever knows {side, symbol, quantity}, a client-generated
 // idempotency key, and the order result the backend chooses to return.
 
+import { MAX_AMOUNT, MIN_AMOUNT } from "./giftPricing.ts";
+
 export type Side = "BUY" | "SELL";
 
 export type OrderState =
@@ -22,9 +24,9 @@ export type OrderResult = {
   /** Quantity the server actually ordered (it resolves "sell all" itself). */
   quantity?: number | null;
   symbol?: string;
+  /** For a buy: the US dollars the server sent to ViewTrade. */
+  usdAmount?: number | null;
 };
-
-export const MAX_ORDER_QUANTITY = 10_000;
 
 export const MAX_SELL_DECIMALS = 6;
 /** Tolerance for comparing share quantities (matches the backend's SellPlanner). */
@@ -33,33 +35,25 @@ const SELL_QTY_RE = new RegExp(`^(\\d+|\\d*\\.\\d{1,${MAX_SELL_DECIMALS}}|\\d+\\
 
 const SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
-export type OrderForm = { side: Side; symbol: string; quantity: string };
-
 export function normaliseSymbol(raw: string): string {
   return raw.trim().toUpperCase();
 }
 
+export function isValidSymbol(raw: string): boolean {
+  return SYMBOL_RE.test(normaliseSymbol(raw));
+}
+
+/** A buy is an amount in AUD, limited to the same range as the shares in a gift. It can buy a fraction of a share. */
+export type BuyCheck = { ok: true; amount: number } | { ok: false; message: string };
+
 /** Client-side check for fast feedback only — the backend re-validates everything. */
-export function validateOrderForm(f: OrderForm, held?: { symbol: string; quantity: number }[]):
-  | { ok: true; symbol: string; quantity: number }
-  | { ok: false; message: string } {
-  const symbol = normaliseSymbol(f.symbol);
-  if (!SYMBOL_RE.test(symbol)) return { ok: false, message: "Enter a valid ticker symbol, e.g. AAPL." };
-  // Buying is whole shares; selling may be fractional because gifted holdings are (e.g. 0.02029).
-  const pattern = f.side === "SELL" ? SELL_QTY_RE : /^\d+$/;
-  if (!pattern.test(f.quantity.trim()))
-    return { ok: false, message: f.side === "SELL" ? `Enter a quantity with at most ${MAX_SELL_DECIMALS} decimal places.` : "Quantity must be a whole number of shares." };
-  const quantity = Number(f.quantity.trim());
-  if (quantity <= 0) return { ok: false, message: "Quantity must be greater than zero." };
-  if (quantity > MAX_ORDER_QUANTITY)
-    return { ok: false, message: `Quantity can't exceed ${MAX_ORDER_QUANTITY.toLocaleString("en-AU")} shares per order.` };
-  if (f.side === "SELL" && held) {
-    const h = held.find((x) => x.symbol.toUpperCase() === symbol);
-    // Only a hint: holdings data may be unavailable, and ViewTrade is the authority.
-    if (held.length > 0 && !h) return { ok: false, message: `You don't appear to hold ${symbol}.` };
-    if (h && quantity > h.quantity + QTY_EPSILON) return { ok: false, message: `You only hold ${h.quantity} share${h.quantity === 1 ? "" : "s"} of ${symbol}.` };
-  }
-  return { ok: true, symbol, quantity };
+export function checkBuy(input: string): BuyCheck {
+  const text = input.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return { ok: false, message: "Enter an amount in Australian dollars, e.g. 50 or 25.50." };
+  const amount = Number(text);
+  if (amount < MIN_AMOUNT) return { ok: false, message: `The smallest buy is A$${MIN_AMOUNT}.` };
+  if (amount > MAX_AMOUNT) return { ok: false, message: `A buy can't exceed A$${MAX_AMOUNT.toLocaleString("en-AU")}.` };
+  return { ok: true, amount };
 }
 
 /** One key per deliberate order attempt. Reused on a retry of the SAME attempt, never across attempts. */
