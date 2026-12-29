@@ -17,6 +17,9 @@ public sealed class Child : AggregateRoot<Guid>
     public Guid ParentUserId { get; private set; }
     public string DisplayName { get; private set; } = default!;
     public DateOnly DateOfBirth { get; private set; }
+    public string? FirstName { get; private set; }
+    public string? FamilyName { get; private set; }
+    public string? Nickname { get; private set; }
     public Guid? ChildLoginUserId { get; private set; }
     public string? LoginCode { get; private set; }
     public bool OwnershipTransferred { get; private set; }
@@ -41,6 +44,15 @@ public sealed class Child : AggregateRoot<Guid>
             DateOfBirth = dateOfBirth,
             TransferAgeYears = transferAgeYears
         };
+    }
+
+    /// <summary>The full names behind the display name. Children added earlier only have the display name.</summary>
+    public void SetNames(string? firstName, string? familyName, string? nickname)
+    {
+        static string? Tidy(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim() is var v && v.Length > 60 ? v[..60] : s.Trim();
+        FirstName = Tidy(firstName);
+        FamilyName = Tidy(familyName);
+        Nickname = Tidy(nickname);
     }
 
     public void AttachReadOnlyLogin(Guid userId, string loginCode)

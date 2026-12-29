@@ -275,6 +275,51 @@ app.MapPost("/internal/v1/notifications/verify-email", async (
 app.MapGet("/internal/v1/notifications/email-status", () =>
     Results.Ok(new { delivering = emailMode.Equals("SendGrid", StringComparison.OrdinalIgnoreCase) }));
 
+// A new child login, sent to the parent by Family. The PIN is deliberately not included.
+app.MapPost("/internal/v1/notifications/child-login-ready", async (
+    ChildLoginReadyRequest body, ISendGridClient sendGrid, IConfiguration config, ILogger<Program> logger, CancellationToken ct) =>
+{
+    var fromEmail = config["SendGrid:FromAddress"] ?? "gifts@growgift.com.au";
+    var fromName = config["SendGrid:FromName"] ?? "GrowGift";
+    var link = $"{(config["App:PublicBaseUrl"] ?? "https://growgift.com.au").TrimEnd('/')}/kid-login";
+    var name = System.Net.WebUtility.HtmlEncode(body.ChildName); // typed by a person
+
+    var message = MailHelper.CreateSingleEmail(
+        from: new EmailAddress(fromEmail, fromName),
+        to: new EmailAddress(body.Email),
+        subject: $"{body.ChildName}'s login is ready",
+        plainTextContent:
+            $"""
+             {body.ChildName}'s login is ready.
+
+             Login code: {body.LoginCode}
+
+             They sign in at {link} with this code and the PIN you set. The PIN isn't in this email; you can
+             reset it any time on the My Family page.
+
+             — GrowGift
+             """,
+        htmlContent:
+            $"""
+             <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+               {GrowGiftWordmarkHtml}
+               <h1 style="font-size: 28px;">{name}'s login is ready</h1>
+               <p>Login code</p>
+               <p style="font-family:monospace; font-size:30px; letter-spacing:4px;">{body.LoginCode}</p>
+               <p>They sign in at <a href="{link}">{link}</a> with this code and the PIN you set.</p>
+               <p style="color:#999; font-size:12px;">The PIN isn't in this email. You can reset it any time on the My Family page.</p>
+             </div>
+             """);
+
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
+    if ((int)response.StatusCode >= 400)
+    {
+        logger.LogError("SendGrid rejected the child-login email: {Status}", response.StatusCode);
+        return Results.Problem(statusCode: 502, detail: "Email provider rejected the request.");
+    }
+    return Results.Ok(new { delivered = emailMode.Equals("SendGrid", StringComparison.OrdinalIgnoreCase) });
+});
+
 // Forgotten-password link, sent by Identity.
 app.MapPost("/internal/v1/notifications/password-reset", async (
     PasswordResetRequest body, ISendGridClient sendGrid, IConfiguration config, ILogger<Program> logger, CancellationToken ct) =>
@@ -428,6 +473,8 @@ public sealed record GiftArrivedRequest(
     string? GreetingMessage);
 
 public sealed record GiftClaimedRequest(string BuyerEmail, string? RecipientName, string Symbol);
+
+public sealed record ChildLoginReadyRequest(string Email, string ChildName, string LoginCode);
 
 public sealed record VerifyEmailRequest(string Email, string VerificationUrl);
 

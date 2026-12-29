@@ -13,6 +13,8 @@ export type GiftStatusView = {
   paid: boolean;
   /** True when a redemption code exists and may be revealed on request. */
   canShowCode: boolean;
+  /** Payment never completed, so it can be paid now. */
+  canPay?: boolean;
 };
 
 type OrderLike = { status: string; deliveryMethod?: string; recipientName?: string | null };
@@ -29,13 +31,14 @@ export function describeGiftOrder(o: OrderLike): GiftStatusView {
   const physical = o.deliveryMethod === "Physical";
   switch (o.status) {
     case "Draft":
-      return { label: "Not paid yet", tone: "warn", next: "Finish checking out from your cart to send this gift.", paid: false, canShowCode: false };
+      return { label: "Not paid yet", tone: "warn", next: "Complete the payment to send this gift.", paid: false, canShowCode: false, canPay: true };
     case "AwaitingPayment":
       return {
         label: "Payment not completed",
         tone: "warn",
-        next: "Complete payment from your cart. If you were already charged, refresh in a minute.",
+        next: "If you were already charged, refresh in a minute before paying again.",
         paid: false,
+        canPay: true,
         canShowCode: false,
       };
     case "Paid":

@@ -23,6 +23,9 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
         b.Entity<Child>(e =>
         {
             e.ToTable("children");
+            e.Property(x => x.FirstName).HasMaxLength(60);
+            e.Property(x => x.FamilyName).HasMaxLength(60);
+            e.Property(x => x.Nickname).HasMaxLength(60);
             e.HasKey(x => x.Id);
             e.Property(x => x.DisplayName).HasMaxLength(80);
             e.Property(x => x.LoginCode).HasMaxLength(10);

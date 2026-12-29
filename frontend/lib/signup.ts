@@ -11,6 +11,8 @@ export type SignupFields = {
   phone: string;
   dateOfBirth: string; // yyyy-mm-dd
   password: string;
+  /** The password typed a second time. */
+  confirmPassword?: string;
 };
 
 export type SignupErrors = Partial<Record<keyof SignupFields, string>>;
@@ -49,5 +51,6 @@ export function validateSignup(f: SignupFields, today: Date = new Date()): Signu
   if (age === null || age > 120) e.dateOfBirth = "Enter your date of birth.";
   else if (age < MIN_AGE_YEARS) e.dateOfBirth = `You must be ${MIN_AGE_YEARS} or older to create an account.`;
   if (!isValidPassword(f.password)) e.password = PASSWORD_HINT;
+  if (f.confirmPassword !== undefined && f.confirmPassword !== f.password) e.confirmPassword = "The passwords don't match.";
   return e;
 }

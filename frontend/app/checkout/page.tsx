@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, type ShippingAddress } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
+import { CertificatePreview } from "@/components/CertificatePreview";
 import { AddressFields, emptyAddress, isAddressComplete } from "@/components/AddressFields";
 import { loadDraft, saveDraft, type GiftDraft } from "@/lib/giftDraft";
 import { CURRENCY, GIFT_BOX, giftBreakdown } from "@/lib/giftPricing";
@@ -203,7 +204,8 @@ export default function CheckoutPage() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl px-5 pt-4 pb-14 space-y-6">
+    <div className="mx-auto max-w-5xl px-5 pt-4 pb-14 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+      <div className="min-w-0 space-y-6">
       <div>
         <Link href="/gift/new" className="text-sm font-semibold text-ink/60 hover:text-ink">
           ← Change my gift
@@ -224,7 +226,7 @@ export default function CheckoutPage() {
           </label>
         )}
         <label className="block">
-          <span className="text-sm font-bold">Your name (shown as who the gift is from)</span>
+          <span className="text-sm font-bold">Your name (Printed as Giver on the share certificate)</span>
           <input value={giverName} onChange={(e) => update({ giverName: e.target.value })} maxLength={60} className={inputCls} placeholder="Grandpa Joe" />
         </label>
         <label className="block">
@@ -314,6 +316,10 @@ export default function CheckoutPage() {
       )}
       {!signedIn && priceBox}
       <p className="text-xs text-ink/50 text-center">Payment is taken on Stripe&apos;s secure page. Card details never touch GrowGift.</p>
+      </div>
+      <aside className="lg:sticky lg:top-24">
+        <CertificatePreview giver={giverName} receiver={recipientName} amount={draft.amount} company={draft.companyName} symbol={draft.symbol} />
+      </aside>
     </div>
   );
 }

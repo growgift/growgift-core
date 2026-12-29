@@ -27,6 +27,28 @@ public static class FamilyEndpoints
         return partner?.FamilyId ?? callerId;
     }
 
+    /// <summary>
+    /// Sends the parent their child's login code (never the PIN). True only if an email really went out; adding
+    /// the child succeeds either way, and the code stays on the My Family page.
+    /// </summary>
+    private static async Task<bool> EmailLoginCodeAsync(string? email, string childName, string loginCode,
+        IHttpClientFactory httpFactory, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+        try
+        {
+            var response = await httpFactory.CreateClient("notifications")
+                .PostAsJsonAsync("/internal/v1/notifications/child-login-ready", new { email, childName, loginCode }, ct);
+            return response.IsSuccessStatusCode && (await response.Content.ReadFromJsonAsync<EmailResult>(ct))?.Delivered == true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    private sealed record EmailResult(bool Delivered);
+
     /// <summary>Whether any redeemed gift is in this child's name. Null when Gifting can't say.</summary>
     private static async Task<bool?> HasSharesAsync(Guid childId, IHttpClientFactory httpFactory, CancellationToken ct)
     {
@@ -103,11 +125,14 @@ public static class FamilyEndpoints
                 ?? throw new InvalidOperationException("Empty child-account response from Identity.");
             child.Value.AttachReadOnlyLogin(account.UserId, account.LoginCode);
 
+            child.Value.SetNames(body.FirstName, body.FamilyName, body.Nickname);
             db.Children.Add(child.Value);
             db.Wallets.Add(ChildWallet.Open(child.Value.Id, body.Currency ?? "AUD"));
             await db.SaveChangesAsync(ct);
+            var emailed = await EmailLoginCodeAsync(user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email),
+                child.Value.DisplayName, account.LoginCode, httpFactory, ct);
             return Results.Created($"/api/v1/children/{child.Value.Id}",
-                new { childId = child.Value.Id, loginCode = account.LoginCode });
+                new { childId = child.Value.Id, loginCode = account.LoginCode, emailed });
         }).RequireAuthorization("Parent");
 
         // A partner is an existing GrowGift account, found by email and
@@ -418,7 +443,8 @@ public static class FamilyEndpoints
     private sealed record ChildGiftResponse(Guid GiftId, string Symbol, decimal Amount, string Currency, DateTimeOffset RedeemedAtUtc);
     private sealed record LinkedUserResponse(Guid UserId);
 
-    public sealed record CreateChildRequest(string DisplayName, DateOnly DateOfBirth, string Pin, string? Currency, Guid FamilyId = default);
+    public sealed record CreateChildRequest(string DisplayName, DateOnly DateOfBirth, string Pin, string? Currency, Guid FamilyId = default,
+        string? FirstName = null, string? FamilyName = null, string? Nickname = null);
     public sealed record AddPartnerRequest(string Email);
     public sealed record ResetPinRequest(string? Pin);
     public sealed record CreateTaskRequest(Guid ChildId, string Title, string? Description,

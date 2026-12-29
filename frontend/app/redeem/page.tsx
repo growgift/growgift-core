@@ -446,9 +446,9 @@ function RedeemForm() {
             </button>
 
             {/* The family tree: each child hangs off the parent's card. */}
-            <ul className="ml-6 border-l-2 border-ink/20">
+            <ul className="ml-6">
               {familyChildren?.map((c) => (
-                <li key={c.id} className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20">
+                <li key={c.id} className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20 after:absolute after:left-0 after:top-0 after:h-full after:border-l-2 after:border-ink/20">
                   <button onClick={() => chooseChild(c)} disabled={busy} className={`${treeCard} bg-white`}>
                     <GGIcon name="child" badge className="h-10 w-10" />
                     <span>
@@ -465,7 +465,7 @@ function RedeemForm() {
                 </li>
               ))}
               {/* Always offered, and inline so adding someone never takes you away from this page. */}
-              <li className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20">
+              <li className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20 after:absolute after:left-0 after:top-0 after:h-1/2 after:border-l-2 after:border-ink/20">
                 <button onClick={() => setShowAddMember(true)} disabled={busy} className={`${treeCard} border-dashed bg-transparent`}>
                   <span aria-hidden="true" className="text-2xl">＋</span>
                   <span>

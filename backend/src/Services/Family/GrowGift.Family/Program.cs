@@ -30,6 +30,11 @@ builder.Services.AddHttpClient("identity", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:IdentityBaseUrl"] ?? "http://localhost:5001"));
 builder.Services.AddHttpClient("brokerage", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:BrokerageBaseUrl"] ?? "http://localhost:5004"));
+builder.Services.AddHttpClient("notifications", c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["Services:NotificationsBaseUrl"] ?? "http://localhost:5007");
+    c.Timeout = TimeSpan.FromSeconds(5); // adding a child shouldn't wait on email
+});
 builder.Services.AddHttpClient("gifting", c =>
     c.BaseAddress = new Uri(builder.Configuration["Services:GiftingBaseUrl"] ?? "http://localhost:5003"));
 
@@ -108,6 +113,9 @@ if (app.Environment.IsDevelopment())
             "UploadedAtUtc" timestamp with time zone NOT NULL
         );
         ALTER TABLE family.chore_tasks ADD COLUMN IF NOT EXISTS "SentBackAtUtc" timestamp with time zone;
+        ALTER TABLE family.children ADD COLUMN IF NOT EXISTS "FirstName" character varying(60);
+        ALTER TABLE family.children ADD COLUMN IF NOT EXISTS "FamilyName" character varying(60);
+        ALTER TABLE family.children ADD COLUMN IF NOT EXISTS "Nickname" character varying(60);
         CREATE TABLE IF NOT EXISTS family.profile_photos (
             "PersonId" uuid NOT NULL PRIMARY KEY,
             "FamilyId" uuid NOT NULL,

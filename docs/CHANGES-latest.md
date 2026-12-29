@@ -111,3 +111,11 @@
 - My Family has a family tree at the side. A parent sets each person's picture (a partner only their own); a child's login shows its own picture and can't change it.
 - Pictures are resized in the browser and stripped of camera data on the server.
 - Deployed databases need `infra/sql/family_profile_photos.sql`.
+
+## Tester review V5 (comments 28, 29, 31, 33, 34)
+- Sign-up asks for the password twice.
+- Checkout: new giver-name label and a gold certificate preview. Nothing prints this certificate yet.
+- My Profile: unpaid gifts have a "Complete payment" button.
+- Add a child: first name, family name, optional nickname. The parent is emailed the login code (not the PIN).
+- Redeem family tree line and identity-check wording fixed.
+- Deployed databases need `infra/sql/family_child_names.sql`.

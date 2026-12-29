@@ -595,8 +595,9 @@ export const api = {
     >("/children");
   },
 
-  createChild(input: { displayName: string; dateOfBirth: string; pin: string }) {
-    return request<{ childId: string; loginCode: string }>("/children", {
+  createChild(input: { displayName: string; firstName?: string; familyName?: string; nickname?: string; dateOfBirth: string; pin: string }) {
+    /** emailed: the parent was sent the login code. */
+    return request<{ childId: string; loginCode: string; emailed?: boolean }>("/children", {
       method: "POST",
       body: JSON.stringify(input),
     });

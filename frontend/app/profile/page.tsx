@@ -4,7 +4,7 @@ import { GGIcon } from "@/components/GGIcon";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, type BuyerOrderSummary } from "@/lib/api";
+import { api, ApiError, type BuyerOrderSummary } from "@/lib/api";
 import type { SubscriptionView } from "@/lib/billing";
 import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { useRequireAuth } from "@/lib/auth";
@@ -57,6 +57,21 @@ function Profile() {
   const [given, setGiven] = useState<BuyerOrderSummary[] | null>(null);
   const [shipments, setShipments] = useState<Record<string, ShipmentLite>>({});
   const [shownCodes, setShownCodes] = useState<Set<string>>(new Set());
+  const [paying, setPaying] = useState<string | null>(null);
+  const [payError, setPayError] = useState<{ id: string; message: string } | null>(null);
+
+  /** Opens Stripe for an order whose payment never completed; the same order, so it can't become a second one. */
+  async function completePayment(orderId: string) {
+    setPaying(orderId);
+    setPayError(null);
+    try {
+      window.location.href = await api.createMultiOrderCheckoutSession([orderId]);
+    } catch (e) {
+      setPayError({ id: orderId, message: e instanceof ApiError ? e.message : "Couldn't start the payment. Nothing was charged." });
+      setPaying(null);
+    }
+  }
+
   const [received, setReceived] = useState<ReceivedGift[] | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioData | null>(null);
   const [givenError, setGivenError] = useState<string | null>(null);
@@ -359,6 +374,17 @@ function Profile() {
                             {new Date(o.createdAtUtc).toLocaleDateString()} · {orderRef(o.id)}
                           </p>
                           {st.next && <p className="text-xs text-ink/70">{st.next}</p>}
+                          {st.canPay && (
+                            <button
+                              type="button"
+                              disabled={paying !== null}
+                              onClick={() => void completePayment(o.id)}
+                              className="rounded-full bg-brand text-white px-4 py-2 text-sm font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
+                            >
+                              {paying === o.id ? "Taking you to secure payment…" : "Complete payment"}
+                            </button>
+                          )}
+                          {payError?.id === o.id && <p role="alert" className="text-xs text-red-700">{payError.message}</p>}
                           {ship && (
                             <p className="text-xs text-ink/70">
                               Delivery: {ship.status}

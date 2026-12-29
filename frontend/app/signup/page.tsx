@@ -37,13 +37,14 @@ function Signup() {
   const [phone, setPhone] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ verificationSkipped: boolean; emailSent: boolean } | null>(null);
 
-  const errors = validateSignup({ firstName, familyName, email, phone, dateOfBirth, password });
+  const errors = validateSignup({ firstName, familyName, email, phone, dateOfBirth, password, confirmPassword });
   const valid = Object.keys(errors).length === 0;
 
   async function submit() {
@@ -205,6 +206,22 @@ function Signup() {
             </button>
           </div>
           {fieldErr("password") ?? <p className="text-xs text-ink/50 mt-1">{PASSWORD_HINT}</p>}
+        </label>
+        <label className="block">
+          <span className="text-sm font-bold">Repeat password</span>
+          <input
+            type={showPassword ? "text" : "password"}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            className={inputCls}
+          />
+          {/* Said as soon as they differ, not only after pressing Create account. */}
+          {(touched || confirmPassword.length >= password.length) && confirmPassword && errors.confirmPassword ? (
+            <p className="text-xs text-red-700 mt-1">{errors.confirmPassword}</p>
+          ) : (
+            !confirmPassword && fieldErr("confirmPassword")
+          )}
         </label>
 
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

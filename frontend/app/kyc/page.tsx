@@ -136,7 +136,7 @@ function Kyc() {
         <h1 className="font-display text-5xl font-semibold">Verify your identity</h1>
         <p className="text-ink/70 max-w-md mx-auto">
           To claim your gift and own real securities, Australian law asks us to check who you are — it takes
-          about two minutes.
+          about two minutes for a one-time account setup.
         </p>
       </div>
 

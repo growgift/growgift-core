@@ -4,7 +4,7 @@
 // picker, so adding a child looks and behaves identically in both places —
 // including the one-time login-code screen shown right after creation.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 
@@ -30,12 +30,22 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 }
 
 export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [familyName, setFamilyName] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [emailed, setEmailed] = useState(false);
+  // What the family calls them: the nickname when there is one.
+  const name = nickname.trim() || firstName.trim();
   const [dob, setDob] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
+
+  // Children usually share the parent's family name, so start with it.
+  useEffect(() => {
+    api.me().then((me) => setFamilyName((f) => f || (me.familyName ?? ""))).catch(() => {});
+  }, []);
 
   // 18 and over is not a child profile: they need an account of their own.
   const adult = !!dob && new Date(dob) <= new Date(new Date().setFullYear(new Date().getFullYear() - 18));
@@ -44,7 +54,15 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
     setBusy(true);
     setError(null);
     try {
-      const result = await api.createChild({ displayName: name, dateOfBirth: dob, pin });
+      const result = await api.createChild({
+        displayName: name,
+        firstName: firstName.trim(),
+        familyName: familyName.trim(),
+        nickname: nickname.trim() || undefined,
+        dateOfBirth: dob,
+        pin,
+      });
+      setEmailed(result.emailed === true);
       setCreatedCode(result.loginCode);
       await onDone();
     } catch (e) {
@@ -67,7 +85,8 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
         </div>
         <p className="text-sm text-ink/70">
           {name} signs in at the kids&apos; login page with this code and the PIN you just set. Nothing else —
-          no email needed. You can find this code again any time on the My family page.
+          no email needed.{emailed ? " We've emailed the code to you (not the PIN)." : ""} You can find this code again any time
+          on the My Family page.
         </p>
         <button
           onClick={onClose}
@@ -81,14 +100,39 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
 
   return (
     <Modal title="Add a child" onClose={onClose}>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block">
+          <span className="text-sm font-bold">First name</span>
+          <input
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            maxLength={60}
+            autoComplete="off"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
+            placeholder="Maya"
+          />
+        </label>
+        <label className="block">
+          <span className="text-sm font-bold">Family name</span>
+          <input
+            value={familyName}
+            onChange={(e) => setFamilyName(e.target.value)}
+            maxLength={60}
+            autoComplete="off"
+            className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
+            placeholder="Smith"
+          />
+        </label>
+      </div>
       <label className="block">
-        <span className="text-sm font-bold">Name</span>
+        <span className="text-sm font-bold">Nickname (optional)</span>
         <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
           maxLength={60}
+          autoComplete="off"
           className="mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none"
-          placeholder="Maya"
+          placeholder="What you call them at home"
         />
       </label>
       <label className="block">
@@ -124,7 +168,7 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
       {error && <p className="text-sm text-red-700">{error}</p>}
       <button
         onClick={submit}
-        disabled={!name || !dob || adult || pin.length < 4 || busy}
+        disabled={!firstName.trim() || !familyName.trim() || !dob || adult || pin.length < 4 || busy}
         className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition"
       >
         {busy ? "Adding…" : "Register the kids profile"}
