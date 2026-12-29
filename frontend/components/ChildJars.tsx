@@ -40,7 +40,7 @@ export function ChildJars({ child, onChanged }: { child: Child; onChanged: () =>
             disabled={blocker !== null}
             className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
           >
-            Buy real shares
+            Invest in real shares
           </button>
         </div>
         {blocker && <p className="text-sm text-ink/60">{blocker}</p>}
@@ -174,7 +174,7 @@ function BuyModal({ child, onClose, onDone }: ModalProps) {
   }
 
   return (
-    <Modal title={results ? "Your order" : `Buy real shares for ${child.name}?`} onClose={onClose}>
+    <Modal title={results ? "Your order" : `Invest for ${child.name}?`} onClose={onClose}>
       <div className="space-y-4">
         <ul className="space-y-1 text-sm">
           {results

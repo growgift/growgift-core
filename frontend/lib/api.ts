@@ -74,6 +74,16 @@ export type ChoreHistoryPage = {
   items: { id: string; title: string; reward: number; approvedAtUtc: string; hasPhoto: boolean }[];
 };
 
+export type FamilyPerson = {
+  id: string;
+  role: "owner" | "partner" | "child";
+  /** Null for the account holder. A partner is known by their email. */
+  name: string | null;
+  isYou: boolean;
+  canChange: boolean;
+  photoVersion: number | null;
+};
+
 export type Me = {
   id: string;
   email: string;
@@ -384,7 +394,7 @@ export const api = {
    * user resubmit an order that may in fact have been placed.
    */
   async placeOrder(
-    input: { side: "BUY" | "SELL"; symbol: string; quantity: number; sellAll?: boolean; amount?: number },
+    input: { side: "BUY" | "SELL"; symbol: string; quantity: number; sellAll?: boolean; amount?: number; forMemberId?: string },
     idempotencyKey: string,
   ): Promise<OrderResult> {
     const token = getToken();
@@ -607,6 +617,12 @@ export const api = {
     return request<{ removed: boolean }>(`/partners/${partnerId}`, { method: "DELETE" });
   },
 
+  familyInvestments() {
+    return request<{ memberName: string; symbol: string; amountAud: number; state: "ordered" | "unconfirmed"; createdAtUtc: string }[]>(
+      "/trading/family-investments",
+    );
+  },
+
   getFamily() {
     return request<{
       familyId: string;
@@ -617,6 +633,8 @@ export const api = {
 
   getChildView() {
     return request<{
+      id: string;
+      photoVersion: number | null;
       name: string;
       jars: JarBalances & { currency: string };
       jarChoices: JarChoice[];
@@ -675,6 +693,25 @@ export const api = {
     const res = await fetch(`${base}/tasks/${taskId}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) throw new ApiError(res.status, "photo.unavailable", "Couldn't load that photo.");
     return res.blob();
+  },
+
+  familyPeople() {
+    return request<FamilyPerson[]>("/children/people");
+  },
+
+  async personPhoto(personId: string): Promise<Blob> {
+    const token = getToken();
+    const res = await fetch(`${base}/children/people/${personId}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new ApiError(res.status, "photo.unavailable", "Couldn't load that picture.");
+    return res.blob();
+  },
+
+  uploadPersonPhoto(personId: string, jpeg: Blob) {
+    return request<void>(`/children/people/${personId}/photo`, { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } });
+  },
+
+  removePersonPhoto(personId: string) {
+    return request<void>(`/children/people/${personId}/photo`, { method: "DELETE" });
   },
 
   resetChildPin(childId: string, pin: string) {

@@ -11,7 +11,7 @@ export const INVESTMENT_STATE = {
   placing: "Being checked",
   ordered: "Order sent",
   unconfirmed: "Check ViewTrade",
-  not_placed: "Not bought, money returned",
+  not_placed: "Not invested, money returned",
 } as const;
 
 type Balances = { shares: number; indices: number; etfs: number };
@@ -22,7 +22,7 @@ export const jarTotal = (jars: Balances) => Math.round((jars.shares + jars.indic
 export function investBlocker(jars: Balances, choices: { jar: string }[]): string | null {
   const total = jarTotal(jars);
   if (total < MIN_INVEST_AUD)
-    return `A$${(MIN_INVEST_AUD - total).toFixed(2)} more to go before you can buy real shares.`;
+    return `A$${(MIN_INVEST_AUD - total).toFixed(2)} more to go before you can invest in real shares.`;
   if (JARS.some((j) => jars[j.key] > 0 && !choices.some((c) => c.jar === j.kind)))
     return "Choose what each jar buys first.";
   return null;

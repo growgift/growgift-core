@@ -8,9 +8,9 @@ export function fitWithin(width: number, height: number, max: number = PHOTO_MAX
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-export async function toUploadJpeg(file: File): Promise<Blob> {
+export async function toUploadJpeg(file: File, maxSide: number = PHOTO_MAX_SIDE): Promise<Blob> {
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const size = fitWithin(image.width, image.height);
+  const size = fitWithin(image.width, image.height, maxSide);
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;

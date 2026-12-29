@@ -11,6 +11,7 @@ import { ViewPhotoButton } from "@/components/ChorePhoto";
 import { ResetPinModal } from "@/components/ResetPinModal";
 import { GGIcon } from "@/components/GGIcon";
 import { ChildJars } from "@/components/ChildJars";
+import { FamilyTree } from "@/components/FamilyTree";
 import { jarTotal } from "@/lib/jars";
 
 type ChildRow = Awaited<ReturnType<typeof api.listChildren>>[number];
@@ -113,7 +114,7 @@ export function FamilySection() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-5 py-14 space-y-8">
+    <section className="mx-auto max-w-7xl px-5 py-14 space-y-8">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="w-full">
           <h1 className="font-display text-5xl font-semibold">My family</h1>
@@ -135,173 +136,165 @@ export function FamilySection() {
         </button>
       </div>
 
-      {partners !== null && partners.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {partners.map((p) => (
-            <span key={p.id} className="rounded-full bg-sand-soft px-4 py-1.5 text-sm font-semibold">
-              {p.email}
+      <div className="grid gap-8 lg:grid-cols-[17rem_1fr] lg:items-start">
+        <FamilyTree
+          refreshKey={`${children?.map((c) => c.id).join()}|${partners?.map((p) => p.id).join()}`}
+          onRemovePartner={(p) => setRemoving({ kind: "partner", ...p })}
+        />
+        <div className="min-w-0 space-y-8">
+          {error && <p className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">{error}</p>}
+
+          {children === null && <p className="text-ink/50">Loading your family…</p>}
+
+          {children?.length === 0 && (
+            <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-12 text-center space-y-3">
+              <GGIcon name="sprout" badge className="h-20 w-20" />
+              <p className="font-display text-2xl">Plant the first branch</p>
+              <p className="text-ink/60 text-sm">Add your first child to open their three savings jars.</p>
               <button
-                onClick={() => setRemoving({ kind: "partner", id: p.id, name: p.email })}
-                aria-label={`Remove ${p.email}`}
-                className="ml-2 text-ink/50 hover:text-red-700"
+                onClick={() => setShowAddChild(true)}
+                className="rounded-full bg-brand text-white px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
               >
-                ×
+                Add a child
               </button>
-            </span>
-          ))}
-        </div>
-      )}
+            </div>
+          )}
 
-      {error && <p className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">{error}</p>}
-
-      {children === null && <p className="text-ink/50">Loading your family…</p>}
-
-      {children?.length === 0 && (
-        <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-12 text-center space-y-3">
-          <GGIcon name="sprout" badge className="h-20 w-20" />
-          <p className="font-display text-2xl">Plant the first branch</p>
-          <p className="text-ink/60 text-sm">Add your first child to open their three savings jars.</p>
-          <button
-            onClick={() => setShowAddChild(true)}
-            className="rounded-full bg-brand text-white px-6 py-2.5 font-semibold hover:bg-brand-deep transition"
-          >
-            Add a child
-          </button>
-        </div>
-      )}
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        {children?.map((child) => {
-          const total = jarTotal(child.jars);
-          const age = Math.floor(
-            (Date.now() - new Date(child.dateOfBirth).getTime()) / (365.25 * 24 * 3600 * 1000),
-          );
-          return (
-            <section
-              key={child.id}
-              className="rounded-2xl border-[1.5px] border-ink bg-white shadow-card overflow-hidden"
-            >
-              <header className="flex items-center justify-between px-6 py-4 border-b-[1.5px] border-ink/10">
-                <div>
-                  <h2 className="font-display text-2xl">{child.name}</h2>
-                  <p className="text-xs text-ink/60">{age} yrs · transfers at 18</p>
-                  {child.loginCode && (
-                    <p className="text-sm text-ink/60 mt-0.5">
-                      Kids&apos; login code: <span className="font-mono">{child.loginCode}</span>{" "}
-                      <button type="button" onClick={() => setPinFor(child)} className="ml-2 font-bold text-bronze hover:underline">
-                        Reset PIN
-                      </button>
-                    </p>
-                  )}
-                </div>
-                <div className="text-right">
-                  <p className="font-mono text-xl font-semibold text-bronze">${total.toFixed(2)}</p>
-                  {child.canRemove && (
-                    <button
-                      onClick={() => setRemoving({ kind: "child", id: child.id, name: child.name })}
-                      className="text-xs font-semibold text-red-700 hover:underline"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </header>
-
-              {accounts?.enabled && (
-                <div className="px-6 py-3 border-b-[1.5px] border-ink/10 text-sm">
-                  {childAccountView(accounts.accounts, child.id) === "approved" ? (
-                    <p><GGIcon name="check" /> Share account open — {child.name} can receive shares.</p>
-                  ) : childAccountView(accounts.accounts, child.id) === "waiting" ? (
-                    <p><GGIcon name="clock" /> Share account application waiting for verification.</p>
-                  ) : (
-                    <Link href={childOnboardingUrl(child, "/family")} className="font-semibold text-bronze hover:underline">
-                      Open a share account for {child.name}
-                    </Link>
-                  )}
-                </div>
-              )}
-
-              <ChildJars child={child} onChanged={load} />
-
-              <div className="px-6 py-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold uppercase tracking-[0.12em] text-ink/70">Chores</p>
-                  <button
-                    onClick={() => setAddTaskFor(child)}
-                    className="rounded-full border-[1.5px] border-ink px-4 py-2 text-base font-bold hover:bg-sand-soft transition"
-                  >
-                    + Add a chore
-                  </button>
-                </div>
-                {child.pendingTasks.length === 0 && (
-                  <p className="text-base text-ink/70">No open chores.</p>
-                )}
-                {child.pendingTasks.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between gap-3">
+          <div className="grid gap-8 xl:grid-cols-2">
+            {children?.map((child) => {
+              const total = jarTotal(child.jars);
+              const age = Math.floor(
+                (Date.now() - new Date(child.dateOfBirth).getTime()) / (365.25 * 24 * 3600 * 1000),
+              );
+              return (
+                <section
+                  key={child.id}
+              id={`child-${child.id}`}
+                  className="rounded-2xl border-[1.5px] border-ink bg-white shadow-card overflow-hidden"
+                >
+                  <header className="flex items-center justify-between px-6 py-4 border-b-[1.5px] border-ink/10">
                     <div>
-                      <p className="text-base font-semibold">{t.title}</p>
-                      <p className="text-sm text-ink/60">
-                        {t.upcoming
-                          ? `Next on ${new Date(`${t.dueDate}T00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`
-                          : t.state === "Submitted" ? "Marked as done" : t.sentBack ? "Sent back to try again" : "Not done yet"}
-                      </p>
-                      {t.hasPhoto && <ViewPhotoButton taskId={t.id} title={t.title} />}
-                      <div className="flex flex-wrap gap-3">
-                        {!t.upcoming && (
-                          <button
-                            onClick={() => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop: false })}
-                            disabled={approving !== null}
-                            className="text-sm font-semibold text-red-700 hover:underline disabled:opacity-40"
-                          >
-                            {t.repeats ? "Skip this one" : "Cancel chore"}
+                      <h2 className="font-display text-2xl">{child.name}</h2>
+                      <p className="text-xs text-ink/60">{age} yrs · transfers at 18</p>
+                      {child.loginCode && (
+                        <p className="text-sm text-ink/60 mt-0.5">
+                          Kids&apos; login code: <span className="font-mono">{child.loginCode}</span>{" "}
+                          <button type="button" onClick={() => setPinFor(child)} className="ml-2 font-bold text-bronze hover:underline">
+                            Reset PIN
                           </button>
-                        )}
-                        {t.repeats && (
-                          <button
-                            onClick={() => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop: true })}
-                            disabled={approving !== null}
-                            className="text-sm font-semibold text-red-700 hover:underline disabled:opacity-40"
-                          >
-                            Stop repeating
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-base">${t.reward.toFixed(2)}</span>
-                      {!t.upcoming && (
-                        <>
-                        {t.state === "Submitted" && (
-                          <button
-                            onClick={() => settle(t.id, api.sendBackChore)}
-                            disabled={approving !== null}
-                            className="rounded-full border-[1.5px] border-ink px-4 py-2 text-sm font-bold hover:bg-sand-soft disabled:opacity-40 transition"
-                          >
-                            Send back
-                          </button>
-                        )}
-                        <button
-                          onClick={() => settle(t.id, api.approveTask)}
-                          disabled={approving !== null}
-                          className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
-                        >
-                          {approving === t.id ? "Saving…" : "Approve"}
-                        </button>
-                        </>
+                        </p>
                       )}
                     </div>
+                    <div className="text-right">
+                      <p className="font-mono text-xl font-semibold text-bronze">${total.toFixed(2)}</p>
+                      {child.canRemove && (
+                        <button
+                          onClick={() => setRemoving({ kind: "child", id: child.id, name: child.name })}
+                          className="text-xs font-semibold text-red-700 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </header>
+
+                  {accounts?.enabled && (
+                    <div className="px-6 py-3 border-b-[1.5px] border-ink/10 text-sm">
+                      {childAccountView(accounts.accounts, child.id) === "approved" ? (
+                        <p><GGIcon name="check" /> Share account open — {child.name} can receive shares.</p>
+                      ) : childAccountView(accounts.accounts, child.id) === "waiting" ? (
+                        <p><GGIcon name="clock" /> Share account application waiting for verification.</p>
+                      ) : (
+                        <Link href={childOnboardingUrl(child, "/family")} className="font-semibold text-bronze hover:underline">
+                          Open a share account for {child.name}
+                        </Link>
+                      )}
+                    </div>
+                  )}
+
+                  <ChildJars child={child} onChanged={load} />
+
+                  <div className="px-6 py-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-bold uppercase tracking-[0.12em] text-ink/70">Chores</p>
+                      <button
+                        onClick={() => setAddTaskFor(child)}
+                        className="rounded-full border-[1.5px] border-ink px-4 py-2 text-base font-bold hover:bg-sand-soft transition"
+                      >
+                        + Add a chore
+                      </button>
+                    </div>
+                    {child.pendingTasks.length === 0 && (
+                      <p className="text-base text-ink/70">No open chores.</p>
+                    )}
+                    {child.pendingTasks.map((t) => (
+                      <div key={t.id} className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-base font-semibold">{t.title}</p>
+                          <p className="text-sm text-ink/60">
+                            {t.upcoming
+                              ? `Next on ${new Date(`${t.dueDate}T00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`
+                              : t.state === "Submitted" ? "Marked as done" : t.sentBack ? "Sent back to try again" : "Not done yet"}
+                          </p>
+                          {t.hasPhoto && <ViewPhotoButton taskId={t.id} title={t.title} />}
+                          <div className="flex flex-wrap gap-3">
+                            {!t.upcoming && (
+                              <button
+                                onClick={() => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop: false })}
+                                disabled={approving !== null}
+                                className="text-sm font-semibold text-red-700 hover:underline disabled:opacity-40"
+                              >
+                                {t.repeats ? "Skip this one" : "Cancel chore"}
+                              </button>
+                            )}
+                            {t.repeats && (
+                              <button
+                                onClick={() => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop: true })}
+                                disabled={approving !== null}
+                                className="text-sm font-semibold text-red-700 hover:underline disabled:opacity-40"
+                              >
+                                Stop repeating
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono text-base">${t.reward.toFixed(2)}</span>
+                          {!t.upcoming && (
+                            <>
+                            {t.state === "Submitted" && (
+                              <button
+                                onClick={() => settle(t.id, api.sendBackChore)}
+                                disabled={approving !== null}
+                                className="rounded-full border-[1.5px] border-ink px-4 py-2 text-sm font-bold hover:bg-sand-soft disabled:opacity-40 transition"
+                              >
+                                Send back
+                              </button>
+                            )}
+                            <button
+                              onClick={() => settle(t.id, api.approveTask)}
+                              disabled={approving !== null}
+                              className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
+                            >
+                              {approving === t.id ? "Saving…" : "Approve"}
+                            </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    <ChoreHistory childId={child.id} refreshKey={child.pendingTasks.map((t) => t.id).join()} />
                   </div>
-                ))}
-                <ChoreHistory childId={child.id} refreshKey={child.pendingTasks.map((t) => t.id).join()} />
-              </div>
-            </section>
-          );
-        })}
+                </section>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <p className="text-xs text-ink/50 max-w-2xl">
         Approved rewards split equally into the Shares, Indices and ETFs jars. Jar money is a record of what has
-        been earned until you buy real shares with it, from A$50.
+        been earned until you invest it in real shares, from A$50.
       </p>
 
       {showAddChild && <AddChildModal onClose={() => setShowAddChild(false)} onDone={load} />}

@@ -234,6 +234,7 @@ builder.Services.AddSingleton<IViewTradeOrderService, ViewTradeOrderService>();
 builder.Services.AddSingleton<IViewTradePortfolioService, ViewTradePortfolioService>();
 builder.Services.AddSingleton<IViewTradeOpenOrdersService, ViewTradeOpenOrdersService>();
 builder.Services.AddScoped<GrowGift.Brokerage.Infrastructure.Redemption.RedemptionBuyer>();
+builder.Services.AddScoped<IFamilyInvestmentLog, FamilyInvestmentLog>();
 
 // Existing-ViewTrade-user check before onboarding (gift redemption). The application lookup is the same
 // typed AMO client the onboarding submitter uses, exposed through its narrow read-only interface.
@@ -308,6 +309,19 @@ using (var upgradeScope = app.Services.CreateScope())
             """
             ALTER TABLE brokerage.onboarding_applications ADD COLUMN IF NOT EXISTS "CustodianUserId" uuid;
             ALTER TABLE brokerage.redemption_purchases ADD COLUMN IF NOT EXISTS "BeneficiaryChildId" uuid;
+            CREATE TABLE IF NOT EXISTS brokerage.family_investments (
+                "UserId" uuid NOT NULL,
+                "IdempotencyKey" character varying(64) NOT NULL,
+                "MemberId" uuid NOT NULL,
+                "MemberType" character varying(16) NOT NULL,
+                "MemberName" character varying(254) NOT NULL,
+                "Symbol" character varying(12) NOT NULL,
+                "AmountAud" numeric(18,4) NOT NULL,
+                "State" character varying(16) NOT NULL,
+                "OrderRef" character varying(100),
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                PRIMARY KEY ("UserId", "IdempotencyKey")
+            );
             """);
     }
     catch (Exception e)

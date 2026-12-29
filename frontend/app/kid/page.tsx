@@ -4,6 +4,7 @@
 // own chores (done / not done, and a photo); the server refuses the child role everywhere else.
 
 import { GGIcon } from "@/components/GGIcon";
+import { Avatar } from "@/components/Avatar";
 import { KidChores } from "@/components/KidChores";
 import { JARS, jarTotal } from "@/lib/jars";
 import { ChoreHistory } from "@/components/ChoreHistory";
@@ -63,7 +64,15 @@ export default function KidView() {
     <div className="kid-bg min-h-[calc(100vh-4rem)]">
       <div className="mx-auto max-w-3xl px-5 py-12 space-y-12">
         <div className="text-center space-y-4">
-          <GGIcon name="piggy" badge className="kid-bob h-24 w-24" />
+          <div className="flex justify-center">
+            <Avatar
+              personId={view.id}
+              name={view.name}
+              version={view.photoVersion}
+              className="h-32 w-32"
+              fallback={<GGIcon name="piggy" badge className="kid-bob h-24 w-24" />}
+            />
+          </div>
           <h1 className="font-display text-5xl font-bold">Hi {view.name}!</h1>
           <p className="text-lg text-ink/75">Here is your money garden. Look how much you have!</p>
           <div className="inline-block rounded-[2rem] border-4 border-kid-blue bg-white px-10 py-4 shadow-card">

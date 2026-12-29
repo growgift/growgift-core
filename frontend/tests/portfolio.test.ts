@@ -56,7 +56,7 @@ test("redemption states never call an unconfirmed order retryable text", () => {
 import { describeOrder, openOrderTiming } from "../lib/portfolio.ts";
 const rblx = { orderRef: "CC31974578", symbol: "RBLX", side: "BUY", orderType: "Notional", currency: "USD", expectedValue: 32.27, quantity: 0.60898, createdUtc: "2026-10-25T06:53:43Z" };
 test("dollar orders read as an amount of the stock", () => {
-  assert.equal(describeOrder(rblx), "Buy US$32.27 of RBLX");
+  assert.equal(describeOrder(rblx), "Invest US$32.27 of RBLX");
   assert.equal(describeOrder({ ...rblx, orderType: "Market", expectedValue: null, quantity: 5, side: "SELL" }), "Sell 5 RBLX");
 });
 test("order timing falls back to the raw text", () => {

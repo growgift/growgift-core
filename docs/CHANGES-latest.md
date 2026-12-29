@@ -100,3 +100,14 @@
 - After a repeating chore is approved, the next one stays closed until its date (Sydney time). A late approval doesn't open the missed days.
 - A parent can cancel a chore with no reward; for a repeating one, "Skip this one" or "Stop repeating".
 - Approving the same chore twice at once pays only once.
+
+## Invest / Sell, and investing for family
+- "Buy" is now "Invest" on screens; the order sent to ViewTrade is still a buy.
+- On Invest, the family head can choose who it's for: themselves, a child or a partner. Orders use the head's account, except a child's own account when `ChildAccounts:Enabled`.
+- Each order for someone else is recorded and listed on the Invest / Sell page.
+- Deployed databases need `infra/sql/brokerage_family_investments.sql`.
+
+## Family tree and pictures
+- My Family has a family tree at the side. A parent sets each person's picture (a partner only their own); a child's login shows its own picture and can't change it.
+- Pictures are resized in the browser and stripped of camera data on the server.
+- Deployed databases need `infra/sql/family_profile_photos.sql`.

@@ -153,7 +153,7 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
       }
       return {
         headline: "Your free period has ended",
-        detail: "Your account is read-only: you can sign in and see everything, but not buy, sell, redeem or make changes. Add a card to carry on.",
+        detail: "Your account is read-only: you can sign in and see everything, but not invest, sell, redeem or make changes. Add a card to carry on.",
         tone: "warn",
         action: "subscribe",
       };

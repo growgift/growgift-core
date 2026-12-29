@@ -186,6 +186,15 @@ public static class FamilyEndpoints
             return Results.Ok(new { member = await db.Children.AnyAsync(c => c.Id == childId && c.FamilyId == familyId, ct) });
         });
 
+        // Service-to-service: a child or partner of the family this user heads, for "who is this investment for?".
+        v1.MapGet("/internal/v1/members/{memberId:guid}", async (Guid memberId, Guid userId, FamilyDbContext db, CancellationToken ct) =>
+        {
+            var child = await db.Children.AsNoTracking().FirstOrDefaultAsync(c => c.Id == memberId && c.ParentUserId == userId, ct);
+            if (child is not null) return Results.Ok(new { type = "child", name = child.DisplayName });
+            var partner = await db.Partners.AsNoTracking().FirstOrDefaultAsync(p => p.Id == memberId && p.FamilyId == userId, ct);
+            return partner is null ? Results.NotFound() : Results.Ok(new { type = "partner", name = partner.Email });
+        });
+
         // A forgotten PIN: the parent sets a new one. It also clears a lock caused by wrong guesses.
         v1.MapPut("/children/{childId:guid}/pin", async (Guid childId, [FromBody] ResetPinRequest body, ClaimsPrincipal user,
             FamilyDbContext db, IHttpClientFactory httpFactory, CancellationToken ct) =>
@@ -230,6 +239,7 @@ public static class FamilyEndpoints
             db.Tasks.RemoveRange(await db.Tasks.Where(t => t.ChildId == childId).ToListAsync(ct));
             db.Wallets.RemoveRange(wallets);
             db.Children.Remove(child);
+            db.ProfilePhotos.RemoveRange(await db.ProfilePhotos.Where(p => p.PersonId == childId).ToListAsync(ct));
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { removed = true });
         }).RequireAuthorization("Parent");
@@ -245,6 +255,7 @@ public static class FamilyEndpoints
                 return Results.Json(new { error = new { code = "partner.not_allowed", message = "Only the main account holder can remove a partner." } }, statusCode: 403);
 
             db.Partners.Remove(partner);
+            db.ProfilePhotos.RemoveRange(await db.ProfilePhotos.Where(p => p.PersonId == partnerId).ToListAsync(ct));
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { removed = true });
         }).RequireAuthorization("Parent");
@@ -389,7 +400,10 @@ public static class FamilyEndpoints
 
             return Results.Ok(new
             {
+                id = child.Id,
                 name = child.DisplayName,
+                photoVersion = (await db.ProfilePhotos.Where(p => p.PersonId == child.Id).Select(p => (DateTimeOffset?)p.UploadedAtUtc)
+                    .FirstOrDefaultAsync(ct)) is { } at ? ProfilePhoto.Version(at) : (long?)null,
                 jars = JarEndpoints.Jars(wallet),
                 jarChoices = JarEndpoints.Choices(await db.JarChoices.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
                 investments = JarEndpoints.History(await db.JarInvestments.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),

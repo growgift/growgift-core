@@ -51,8 +51,8 @@ export function checkBuy(input: string): BuyCheck {
   const text = input.trim();
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return { ok: false, message: "Enter an amount in Australian dollars, e.g. 50 or 25.50." };
   const amount = Number(text);
-  if (amount < MIN_AMOUNT) return { ok: false, message: `The smallest buy is A$${MIN_AMOUNT}.` };
-  if (amount > MAX_AMOUNT) return { ok: false, message: `A buy can't exceed A$${MAX_AMOUNT.toLocaleString("en-AU")}.` };
+  if (amount < MIN_AMOUNT) return { ok: false, message: `The smallest investment is A$${MIN_AMOUNT}.` };
+  if (amount > MAX_AMOUNT) return { ok: false, message: `An investment can't exceed A$${MAX_AMOUNT.toLocaleString("en-AU")}.` };
   return { ok: true, amount };
 }
 

@@ -1,7 +1,10 @@
 using System.Security.Claims;
+using GrowGift.Brokerage.Domain;
 using GrowGift.Brokerage.Infrastructure.Fx;
+using GrowGift.Brokerage.Infrastructure.Persistence;
 using GrowGift.Brokerage.Infrastructure.ViewTrade.Trading;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace GrowGift.Brokerage.Api;
 
@@ -13,7 +16,8 @@ namespace GrowGift.Brokerage.Api;
 /// </summary>
 public static class TradingEndpoints
 {
-    public sealed record OrderBody(string? Side, string? Symbol, decimal Quantity, bool SellAll = false, decimal? Amount = null);
+    public sealed record OrderBody(string? Side, string? Symbol, decimal Quantity, bool SellAll = false, decimal? Amount = null, Guid? ForMemberId = null);
+    private sealed record Member(string Type, string Name);
 
     public static IEndpointRouteBuilder MapTradingEndpoints(this IEndpointRouteBuilder app)
     {
@@ -23,6 +27,9 @@ public static class TradingEndpoints
         app.MapPost("/api/v1/trading/orders", PlaceOrder)
             .RequireAuthorization("Trader")
             .WithSummary("Place a market BUY or SELL through ViewTrade (requires Idempotency-Key)");
+        app.MapGet("/api/v1/trading/family-investments", FamilyInvestments)
+            .RequireAuthorization("Applicant")
+            .WithSummary("The orders the caller placed for people in their family");
         app.MapGet("/api/v1/trading/diagnose", Diagnose)
             .RequireAuthorization("Applicant")
             .WithSummary("Development only: runs the ViewTrade sign-in chain stage by stage and reports where it stops (no tokens)");
@@ -127,7 +134,15 @@ public static class TradingEndpoints
         return (true, null);
     }
 
-    private static async Task<IResult> PlaceOrder(
+    private static async Task<IResult> FamilyInvestments(ClaimsPrincipal user, IFamilyInvestmentLog log, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub"), out var userId))
+            return Results.Unauthorized();
+        var rows = await log.ListAsync(userId, ct);
+        return Results.Ok(rows.Select(r => new { memberName = r.MemberName, symbol = r.Symbol, amountAud = r.AmountAud, state = r.State, createdAtUtc = r.CreatedAtUtc }));
+    }
+
+    public static async Task<IResult> PlaceOrder(
         [FromBody] OrderBody body,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         ClaimsPrincipal user,
@@ -135,6 +150,11 @@ public static class TradingEndpoints
         IViewTradeOrderService orders,
         IViewTradePortfolioService portfolio,
         IFxRateProvider fx,
+        ChildAccountOptions children,
+        BrokerageDbContext db,
+        IHttpClientFactory httpFactory,
+        IFamilyInvestmentLog log,
+        ILogger<OrderBody> logger,
         CancellationToken ct)
     {
         if (!TradeOrderValidator.IsValidIdempotencyKey(idempotencyKey))
@@ -156,6 +176,39 @@ public static class TradingEndpoints
             return Problem(403, "trading.no_account", "Your account isn't eligible to trade.");
 
         var order = v.Order!;
+        var amountAud = order.Notional ?? 0;
+
+        // Investing for someone in the family: checked before anything is sent.
+        Member? member = null;
+        (long UmaUserId, string AccountRef)? childAccount = null;
+        if (body!.ForMemberId is { } memberId)
+        {
+            if (order.Side != OrderSide.Buy)
+                return Problem(400, "trading.member_only_for_buy", "Choosing a family member only applies when investing.");
+            try
+            {
+                var response = await httpFactory.CreateClient("family").GetAsync($"/api/v1/internal/v1/members/{memberId}?userId={userId}", ct);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    return Problem(404, "trading.not_in_family", "That person isn't in your family.");
+                if (response.IsSuccessStatusCode) member = await response.Content.ReadFromJsonAsync<Member>(ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                       || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+            }
+            if (member is null)
+                return Problem(503, "trading.family_unavailable", "We couldn't check your family just now, so no order was placed. Please try again shortly.");
+
+            // A child with their own share accounts switched on: their account or nothing, never the parent's.
+            if (member.Type == "child" && children.Enabled)
+            {
+                childAccount = ChildAccountRules.BuyingAccount(await db.OnboardingApplications.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.UserId == memberId && a.CustodianUserId == userId, ct));
+                if (childAccount is null)
+                    return Problem(403, "trading.child_account_needed", "Open a share account for this child first.");
+            }
+        }
+
         try
         {
             // A repeat of an Idempotency-Key that already has a final outcome is answered from that record. Re-checking
@@ -192,7 +245,28 @@ public static class TradingEndpoints
             }
 
             // A repeat is answered from the record, so an unconverted amount can never reach ViewTrade.
-            var outcome = prior ?? await orders.PlaceAsync(userId, email, account, order, idempotencyKey!, ct);
+            var outcome = prior ?? (childAccount is { } child
+                ? await orders.PlaceNotionalBuyAsync(userId, child.UmaUserId, child.AccountRef, order.Symbol, order.Notional!.Value, idempotencyKey!, ct)
+                : await orders.PlaceAsync(userId, email, account, order, idempotencyKey!, ct));
+
+            if (member is not null && prior is null && outcome.State is not (OrderState.Rejected or OrderState.Failed))
+            {
+                try
+                {
+                    // The order is already placed: finish the record even if the browser has gone.
+                    await log.AddAsync(new FamilyInvestment
+                    {
+                        UserId = userId, IdempotencyKey = idempotencyKey!, MemberId = body.ForMemberId!.Value,
+                        MemberType = member.Type, MemberName = member.Name, Symbol = order.Symbol, AmountAud = amountAud,
+                        State = outcome.State == OrderState.Unconfirmed ? "unconfirmed" : "ordered",
+                        OrderRef = outcome.OrderRef, CreatedAtUtc = DateTimeOffset.UtcNow
+                    }, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Order placed, but who it was for couldn't be recorded (member {MemberId}).", body.ForMemberId);
+                }
+            }
             var payload = new { state = outcome.State.ToString().ToLowerInvariant(), orderRef = outcome.OrderRef, status = outcome.ViewTradeStatus, message = outcome.Message, quantity = order.Quantity > 0 ? (decimal?)order.Quantity : null, symbol = order.Symbol, usdAmount };
             return outcome.State switch
             {

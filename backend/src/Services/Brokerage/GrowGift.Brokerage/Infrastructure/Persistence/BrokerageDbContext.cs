@@ -36,6 +36,7 @@ public sealed class BrokerageDbContext(DbContextOptions<BrokerageDbContext> opti
     public DbSet<RedemptionPurchase> RedemptionPurchases => Set<RedemptionPurchase>();
     public DbSet<OnboardingApplication> OnboardingApplications => Set<OnboardingApplication>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+    public DbSet<FamilyInvestment> FamilyInvestments => Set<FamilyInvestment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -63,6 +64,19 @@ public sealed class BrokerageDbContext(DbContextOptions<BrokerageDbContext> opti
             e.Property(x => x.UsdAmount).HasPrecision(18, 4);
             e.Property(x => x.FxRate).HasPrecision(18, 8);
             e.HasIndex(x => x.RecipientUserId);
+        });
+
+        b.Entity<FamilyInvestment>(e =>
+        {
+            e.ToTable("family_investments");
+            e.HasKey(x => new { x.UserId, x.IdempotencyKey });
+            e.Property(x => x.IdempotencyKey).HasMaxLength(64);
+            e.Property(x => x.MemberType).HasMaxLength(16);
+            e.Property(x => x.MemberName).HasMaxLength(254);
+            e.Property(x => x.Symbol).HasMaxLength(12);
+            e.Property(x => x.State).HasMaxLength(16);
+            e.Property(x => x.OrderRef).HasMaxLength(100);
+            e.Property(x => x.AmountAud).HasPrecision(18, 4);
         });
 
         b.Entity<OnboardingApplication>(e =>

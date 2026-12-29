@@ -18,6 +18,7 @@ export function BuyDialog({
   symbol,
   name,
   lastPrice,
+  members = [],
   onClose,
   onChanged,
 }: {
@@ -25,10 +26,13 @@ export function BuyDialog({
   name: string;
   /** ViewTrade's last price in US$, when we have one (shares the user already holds). Never a sample figure. */
   lastPrice?: number | null;
+  /** The people in the family this can be for, besides the account holder. */
+  members?: { id: string; name: string }[];
   onClose: () => void;
   onChanged: () => void;
 }) {
   const [input, setInput] = useState("");
+  const [memberId, setMemberId] = useState(""); // "" = the account holder
   const [step, setStep] = useState<Step>("choose");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OrderResult | null>(null);
@@ -37,6 +41,7 @@ export function BuyDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const check = checkBuy(input);
+  const member = members.find((m) => m.id === memberId);
   const price = typeof lastPrice === "number" && lastPrice > 0 ? lastPrice : null;
   const what = check.ok ? `${formatPrice(check.amount)} of ${symbol}` : "";
 
@@ -69,7 +74,7 @@ export function BuyDialog({
     setError(null);
     try {
       const r = await api.placeOrder(
-        { side: "BUY", symbol, quantity: 0, amount: check.amount },
+        { side: "BUY", symbol, quantity: 0, amount: check.amount, forMemberId: member?.id },
         keyRef.current,
       );
       setResult(r);
@@ -99,7 +104,7 @@ export function BuyDialog({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="buy-title" className="font-display text-2xl font-semibold">Buy {symbol}</h2>
+            <h2 id="buy-title" className="font-display text-2xl font-semibold">Invest in {symbol}</h2>
             <p className="text-sm text-ink/60">
               {name}
               {price !== null ? ` · last price ${formatMoney(price)}` : ""}
@@ -112,19 +117,35 @@ export function BuyDialog({
           <div role="status" className="space-y-3">
             <h3 className={`font-display text-xl font-semibold ${view.tone === "bad" ? "text-red-700" : ""}`}>{view.title}</h3>
             <p className="text-sm">{result.message}</p>
-            {what && <p className="text-sm">Buy order: <span className="font-mono font-semibold">{what}</span> at the market price.</p>}
+            {what && <p className="text-sm">Investment (buy order): <span className="font-mono font-semibold">{what}</span> at the market price.</p>}
             {result.usdAmount ? <p className="text-sm">Sent to ViewTrade as {formatMoney(result.usdAmount)}.</p> : null}
             {result.orderRef ? <p className="text-sm">Order reference: <span className="font-mono font-semibold">{result.orderRef}</span></p> : null}
             {result.state === "unconfirmed" && (
-              <p className="text-sm font-semibold text-red-700">Don&apos;t buy again until you&apos;ve checked your open orders — this one may already have been placed.</p>
+              <p className="text-sm font-semibold text-red-700">Don&apos;t invest again until you&apos;ve checked your open orders — this one may already have been placed.</p>
             )}
             <button type="button" onClick={close} className="w-full rounded-full bg-ink py-3 text-sm font-bold text-white">Done</button>
           </div>
         ) : (
           <>
             <div className="space-y-2">
+              {members.length > 0 && (
+                <label className="block text-sm font-semibold">
+                  Who is this for?
+                  <select
+                    value={memberId}
+                    onChange={(e) => setMemberId(e.target.value)}
+                    disabled={step !== "choose"}
+                    className="mt-1 w-full rounded-xl border-[1.5px] border-ink bg-white px-4 py-2 font-normal"
+                  >
+                    <option value="">Me (account holder)</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="block text-sm font-semibold">
-                Amount to spend (A$)
+                Amount to invest (A$)
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -150,7 +171,7 @@ export function BuyDialog({
 
             {check.ok && (
               <div className="rounded-xl bg-ink/5 p-3 text-sm">
-                <p>Buying <strong>{what}</strong></p>
+                <p>Investing <strong>{what}</strong>{member ? <> for <strong>{member.name}</strong></> : null}</p>
                 <p className="mt-1 text-xs text-ink/60">
                   Converted to US dollars at the day&apos;s rate. A market order fills at the price when it executes.
                 </p>
@@ -164,11 +185,11 @@ export function BuyDialog({
             ) : (
               check.ok && (
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold">Confirm: buy {what} at the market price.</p>
+                  <p className="text-sm font-semibold">Confirm: place a buy order for {what} at the market price.</p>
                   <p className="text-xs text-ink/60">Once placed, this order can&apos;t be changed here.</p>
                   <div className="flex gap-3">
                     <button type="button" onClick={submit} disabled={step === "submitting"} className="flex-1 rounded-full bg-ink py-3 text-sm font-bold text-white disabled:opacity-50">
-                      {step === "submitting" ? "Placing…" : "Confirm buy"}
+                      {step === "submitting" ? "Placing…" : "Confirm investment"}
                     </button>
                     <button type="button" onClick={() => setStep("choose")} disabled={step === "submitting"} className="rounded-full border-[1.5px] border-ink px-5 text-sm font-semibold disabled:opacity-50">Edit</button>
                   </div>

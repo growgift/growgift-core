@@ -198,7 +198,7 @@ export function SellDialog({
                 </div>
               )
             )}
-            {!onTradePage && <p className="text-center text-xs text-ink/50">Or use the <Link href="/trade" className="underline">Buy / Sell page</Link>.</p>}
+            {!onTradePage && <p className="text-center text-xs text-ink/50">Or use the <Link href="/trade" className="underline">Invest / Sell page</Link>.</p>}
           </>
         )}
       </div>

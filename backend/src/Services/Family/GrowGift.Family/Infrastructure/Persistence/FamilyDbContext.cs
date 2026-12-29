@@ -11,6 +11,7 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
     public DbSet<ChildWallet> Wallets => Set<ChildWallet>();
     public DbSet<ChoreTask> Tasks => Set<ChoreTask>();
     public DbSet<ChorePhoto> Photos => Set<ChorePhoto>();
+    public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
     public DbSet<JarChoice> JarChoices => Set<JarChoice>();
     public DbSet<JarInvestment> JarInvestments => Set<JarInvestment>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
@@ -67,6 +68,14 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
             });
             e.Property(x => x.Reference).HasMaxLength(120);
             e.HasIndex(x => new { x.WalletId, x.Jar });
+        });
+
+        b.Entity<ProfilePhoto>(e =>
+        {
+            e.ToTable("profile_photos");
+            e.HasKey(x => x.PersonId);
+            e.Property(x => x.PersonId).ValueGeneratedNever();
+            e.HasIndex(x => x.FamilyId);
         });
 
         b.Entity<JarChoice>(e =>

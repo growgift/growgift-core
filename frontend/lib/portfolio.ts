@@ -118,17 +118,17 @@ export type Redemption = {
 export function redemptionStateLabel(state: string): { text: string; tone: "ok" | "wait" | "bad" } {
   switch (state) {
     case "filled":
-      return { text: "Bought", tone: "ok" };
+      return { text: "Invested", tone: "ok" };
     case "accepted":
     case "pending":
     case "partiallyfilled":
       return { text: "Order accepted by ViewTrade — not filled yet (US markets must be open to fill it)", tone: "wait" };
     case "unconfirmed":
-      return { text: "Order sent, but ViewTrade's reply couldn't be confirmed — check your ViewTrade orders before buying again", tone: "wait" };
+      return { text: "Order sent, but ViewTrade's reply couldn't be confirmed — check your ViewTrade orders before investing again", tone: "wait" };
     case "rejected":
       return { text: "ViewTrade rejected the order", tone: "bad" };
     case "needs_attention":
-      return { text: "Not bought yet — we couldn't place the order. Use Retry purchase", tone: "bad" };
+      return { text: "Not invested yet — we couldn't place the order. Use Retry", tone: "bad" };
     default:
       return { text: state, tone: "wait" };
   }
@@ -153,7 +153,7 @@ export type OpenOrder = {
 
 /** "Buy US$32.27 of RBLX" for dollar (Notional) orders, "Buy 5 RBLX" otherwise. */
 export function describeOrder(o: OpenOrder): string {
-  const verb = o.side === "SELL" ? "Sell" : o.side === "BUY" ? "Buy" : o.side;
+  const verb = o.side === "SELL" ? "Sell" : o.side === "BUY" ? "Invest" : o.side;
   if (o.orderType.toLowerCase() === "notional" && o.expectedValue != null)
     return `${verb} ${formatMoney(o.expectedValue, o.currency)} of ${o.symbol}`;
   return `${verb} ${o.quantity != null ? formatShares(o.quantity) + " " : ""}${o.symbol}`;
@@ -167,4 +167,4 @@ export function openOrderTiming(o: OpenOrder): string {
 
 /** The one-line reason shown above the list, so a waiting order isn't mistaken for a missing one. */
 export const OPEN_ORDERS_EXPLAINER =
-  "These orders have been accepted by ViewTrade but not filled yet. Once the US market opens and an order fills, a buy appears in your holdings and a sell is taken out of them.";
+  "These orders have been accepted by ViewTrade but not filled yet. Once the US market opens and an order fills, an investment appears in your holdings and a sell is taken out of them.";

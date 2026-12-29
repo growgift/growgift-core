@@ -30,7 +30,14 @@ export default function TradePage() {
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
 
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+  const [forFamily, setForFamily] = useState<Awaited<ReturnType<typeof api.familyInvestments>>>([]);
+
   const catalogue = useMemo(() => screenerRows(), []);
+
+  function loadForFamily() {
+    api.familyInvestments().then(setForFamily).catch(() => {});
+  }
 
   function loadHoldings() {
     api
@@ -49,6 +56,18 @@ export default function TradePage() {
     if (!session) return;
     api.tradingStatus().then(setStatus).catch(() => setStatus({ canTrade: false, reason: "unavailable" }));
     loadHoldings();
+    loadForFamily();
+    // Only the person who heads the family invests for others; without a family it's just "Me".
+    api
+      .getFamily()
+      .then((f) =>
+        setMembers(
+          f.familyId === session.userId
+            ? [...f.children.map((c) => ({ id: c.id, name: c.displayName })), ...f.partners.map((p) => ({ id: p.id, name: p.email }))]
+            : [],
+        ),
+      )
+      .catch(() => setMembers([]));
     loadPrices(catalogue.map((r) => r.symbol)).then(setFeed);
   }, [session, catalogue]);
 
@@ -80,7 +99,7 @@ export default function TradePage() {
   return (
     <div className="mx-auto max-w-5xl px-5 py-12 space-y-4">
       <div className="text-center space-y-1">
-        <h1 className="font-display text-4xl lg:text-5xl font-semibold">Buy / Sell</h1>
+        <h1 className="font-display text-4xl lg:text-5xl font-semibold">Invest / Sell</h1>
         <p className="text-sm text-ink/60">Market orders for US-listed shares and ETFs through your GrowGift brokerage account.</p>
       </div>
 
@@ -174,9 +193,9 @@ export default function TradePage() {
                       disabled={!canTrade}
                       onClick={() => setTarget({ side: "BUY", symbol: r.symbol, name: r.name, holding: r.holding })}
                       className={buyButton}
-                      aria-label={`Buy ${r.name}`}
+                      aria-label={`Invest in ${r.name}`}
                     >
-                      Buy
+                      Invest
                     </button>
                     {r.holding && (
                       <button
@@ -206,8 +225,27 @@ export default function TradePage() {
 
       {unlisted && canTrade && (
         <button type="button" onClick={() => setTarget({ side: "BUY", symbol: typed, name: "Not in our list", holding: null })} className={sellButton}>
-          Buy {typed} by ticker
+          Invest in {typed} by ticker
         </button>
+      )}
+
+      {forFamily.length > 0 && (
+        <section className="rounded-2xl border-[1.5px] border-ink bg-white p-5 space-y-2">
+          <h2 className="font-display text-2xl">Invested for your family</h2>
+          <ul className="space-y-1 text-sm">
+            {forFamily.map((i) => (
+              <li key={`${i.createdAtUtc}-${i.symbol}`} className="flex flex-wrap justify-between gap-2">
+                <span>
+                  <strong>{i.memberName}</strong> · {i.symbol} · A${i.amountAud.toFixed(2)}
+                </span>
+                <span className="text-ink/60">
+                  {i.state === "unconfirmed" ? "Check ViewTrade" : "Order sent"} · {new Date(i.createdAtUtc).toLocaleDateString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-ink/50">A record of what you ordered. Shares held in your account stay in your name.</p>
+        </section>
       )}
 
       <p className="text-xs text-ink/60">
@@ -223,8 +261,12 @@ export default function TradePage() {
           symbol={target.symbol}
           name={target.name}
           lastPrice={target.holding?.lastPrice}
+          members={members}
           onClose={() => setTarget(null)}
-          onChanged={loadHoldings}
+          onChanged={() => {
+            loadHoldings();
+            loadForFamily();
+          }}
         />
       )}
       {target?.side === "SELL" && target.holding && (

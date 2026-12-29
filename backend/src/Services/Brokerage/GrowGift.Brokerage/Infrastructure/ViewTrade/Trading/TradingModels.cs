@@ -94,7 +94,7 @@ public static partial class TradeOrderValidator
         {
             case "BUY": parsedSide = OrderSide.Buy; break;
             case "SELL": parsedSide = OrderSide.Sell; break;
-            default: return Fail("trading.invalid_side", "Choose buy or sell.");
+            default: return Fail("trading.invalid_side", "Choose invest or sell.");
         }
 
         var sym = symbol?.Trim().ToUpperInvariant();
@@ -108,9 +108,9 @@ public static partial class TradeOrderValidator
             if (quantity != 0)
                 return Fail("trading.amount_or_quantity", "Send either a dollar amount or a number of shares, not both.");
             if (dollars < MinBuyAud)
-                return Fail("trading.amount_too_small", $"The smallest buy is A${MinBuyAud:N0}.");
+                return Fail("trading.amount_too_small", $"The smallest investment is A${MinBuyAud:N0}.");
             if (dollars > MaxBuyAud)
-                return Fail("trading.amount_too_large", $"A buy can't exceed A${MaxBuyAud:N0}.");
+                return Fail("trading.amount_too_large", $"An investment can't exceed A${MaxBuyAud:N0}.");
             if (decimal.Round(dollars, 2) != dollars)
                 return Fail("trading.amount_decimals", "Use at most 2 decimal places for the amount.");
             return new Result(true, null, null, new PlaceOrderRequest(OrderSide.Buy, sym, 0, dollars));

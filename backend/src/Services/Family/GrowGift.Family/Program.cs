@@ -108,6 +108,13 @@ if (app.Environment.IsDevelopment())
             "UploadedAtUtc" timestamp with time zone NOT NULL
         );
         ALTER TABLE family.chore_tasks ADD COLUMN IF NOT EXISTS "SentBackAtUtc" timestamp with time zone;
+        CREATE TABLE IF NOT EXISTS family.profile_photos (
+            "PersonId" uuid NOT NULL PRIMARY KEY,
+            "FamilyId" uuid NOT NULL,
+            "Data" bytea NOT NULL,
+            "UploadedAtUtc" timestamp with time zone NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_profile_photos_family ON family.profile_photos ("FamilyId");
         CREATE TABLE IF NOT EXISTS family.jar_choices (
             "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
             "Jar" character varying(16) NOT NULL,
@@ -151,4 +158,5 @@ app.MapHealthChecks("/healthz");
 GrowGift.Family.Api.FamilyEndpoints.Map(app);
 GrowGift.Family.Api.ChoreEndpoints.Map(app);
 GrowGift.Family.Api.JarEndpoints.Map(app);
+GrowGift.Family.Api.PeopleEndpoints.Map(app);
 app.Run();
