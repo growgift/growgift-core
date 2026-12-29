@@ -73,6 +73,22 @@ public static class ChoreEndpoints
             return Results.NoContent();
         }).RequireAuthorization("Parent");
 
+        // Not done, or not wanted. A repeating chore carries on from its next date unless "stop" is set.
+        v1.MapPost("/tasks/{taskId:guid}/cancel", async (Guid taskId, bool? stop, ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
+        {
+            var callerId = Caller(user);
+            var task = await db.Tasks.FirstOrDefaultAsync(t => t.Id == taskId && t.CreatedByParentId == callerId, ct);
+            if (task is null) return NotFound();
+            var upcoming = task.IsUpcoming(ChoreTask.Today());
+            var cancelled = task.Cancel(callerId);
+            if (cancelled.IsFailure) return Conflict(cancelled.Error);
+            // A day that hasn't arrived can't be skipped, only the whole series stopped.
+            if (stop != true && !upcoming && task.SpawnNextOccurrence() is { } next) db.Tasks.Add(next);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return Conflict(GrowGift.SharedKernel.Results.Error.Conflict("task.state", "This chore has already been dealt with.")); }
+            return Results.NoContent();
+        }).RequireAuthorization("Parent");
+
         v1.MapPut("/tasks/{taskId:guid}/photo", async (Guid taskId, HttpRequest request, ClaimsPrincipal user,
             FamilyDbContext db, CancellationToken ct) =>
         {

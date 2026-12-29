@@ -10,14 +10,10 @@ import { ChoreHistory } from "@/components/ChoreHistory";
 import { ViewPhotoButton } from "@/components/ChorePhoto";
 import { ResetPinModal } from "@/components/ResetPinModal";
 import { GGIcon } from "@/components/GGIcon";
+import { ChildJars } from "@/components/ChildJars";
+import { jarTotal } from "@/lib/jars";
 
 type ChildRow = Awaited<ReturnType<typeof api.listChildren>>[number];
-
-const jarMeta = [
-  { key: "shortTerm", label: "Short-Term", lock: "1 yr", tint: "bg-sand-soft" },
-  { key: "mediumTerm", label: "Medium-Term", lock: "3 yrs", tint: "bg-sand/40" },
-  { key: "longTerm", label: "Long-Term", lock: "10 yrs", tint: "bg-brand/10" },
-] as const;
 
 export function FamilySection() {
   // Deliberately no requireKyc. Building a family tree is just organizational
@@ -37,6 +33,7 @@ export function FamilySection() {
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.getChildAccounts>> | null>(null);
   const [removing, setRemoving] = useState<{ kind: "child" | "partner"; id: string; name: string } | null>(null);
   const [approving, setApproving] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<{ id: string; title: string; repeats: boolean; stop: boolean } | null>(null);
   const [pinFor, setPinFor] = useState<ChildRow | null>(null);
   const [becomingParent, setBecomingParent] = useState(false);
   // Tracks the promotion locally rather than waiting for a full page
@@ -175,7 +172,7 @@ export function FamilySection() {
 
       <div className="grid gap-8 lg:grid-cols-2">
         {children?.map((child) => {
-          const total = child.jars.shortTerm + child.jars.mediumTerm + child.jars.longTerm;
+          const total = jarTotal(child.jars);
           const age = Math.floor(
             (Date.now() - new Date(child.dateOfBirth).getTime()) / (365.25 * 24 * 3600 * 1000),
           );
@@ -224,15 +221,7 @@ export function FamilySection() {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 divide-x divide-ink/10">
-                {jarMeta.map((j) => (
-                  <div key={j.key} className={`p-4 text-center ${j.tint}`}>
-                    <p className="text-[11px] font-bold uppercase tracking-wider">{j.label}</p>
-                    <p className="font-mono text-lg font-semibold">${child.jars[j.key].toFixed(2)}</p>
-                    <p className="text-[11px] text-ink/60">locked {j.lock}</p>
-                  </div>
-                ))}
-              </div>
+              <ChildJars child={child} onChanged={load} />
 
               <div className="px-6 py-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -251,27 +240,55 @@ export function FamilySection() {
                   <div key={t.id} className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-base font-semibold">{t.title}</p>
-                      <p className="text-sm text-ink/60">{t.state === "Submitted" ? "Marked as done" : t.sentBack ? "Sent back to try again" : "Not done yet"}</p>
+                      <p className="text-sm text-ink/60">
+                        {t.upcoming
+                          ? `Next on ${new Date(`${t.dueDate}T00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`
+                          : t.state === "Submitted" ? "Marked as done" : t.sentBack ? "Sent back to try again" : "Not done yet"}
+                      </p>
                       {t.hasPhoto && <ViewPhotoButton taskId={t.id} title={t.title} />}
+                      <div className="flex flex-wrap gap-3">
+                        {!t.upcoming && (
+                          <button
+                            onClick={() => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop: false })}
+                            disabled={approving !== null}
+                            className="text-sm font-semibold text-red-700 hover:underline disabled:opacity-40"
+                          >
+                            {t.repeats ? "Skip this one" : "Cancel chore"}
+                          </button>
+                        )}
+                        {t.repeats && (
+                          <button
+                            onClick={() => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop: true })}
+                            disabled={approving !== null}
+                            className="text-sm font-semibold text-red-700 hover:underline disabled:opacity-40"
+                          >
+                            Stop repeating
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="font-mono text-base">${t.reward.toFixed(2)}</span>
-                      {t.state === "Submitted" && (
+                      {!t.upcoming && (
+                        <>
+                        {t.state === "Submitted" && (
+                          <button
+                            onClick={() => settle(t.id, api.sendBackChore)}
+                            disabled={approving !== null}
+                            className="rounded-full border-[1.5px] border-ink px-4 py-2 text-sm font-bold hover:bg-sand-soft disabled:opacity-40 transition"
+                          >
+                            Send back
+                          </button>
+                        )}
                         <button
-                          onClick={() => settle(t.id, api.sendBackChore)}
+                          onClick={() => settle(t.id, api.approveTask)}
                           disabled={approving !== null}
-                          className="rounded-full border-[1.5px] border-ink px-4 py-2 text-sm font-bold hover:bg-sand-soft disabled:opacity-40 transition"
+                          className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
                         >
-                          Send back
+                          {approving === t.id ? "Saving…" : "Approve"}
                         </button>
+                        </>
                       )}
-                      <button
-                        onClick={() => settle(t.id, api.approveTask)}
-                        disabled={approving !== null}
-                        className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
-                      >
-                        {approving === t.id ? "Saving…" : "Approve"}
-                      </button>
                     </div>
                   </div>
                 ))}
@@ -283,12 +300,45 @@ export function FamilySection() {
       </div>
 
       <p className="text-xs text-ink/50 max-w-2xl">
-        Approved rewards split equally into the three jars (any leftover cent goes short → medium →
-        long). Withdrawals respect each jar&apos;s lock.
+        Approved rewards split equally into the Shares, Indices and ETFs jars. Jar money is a record of what has
+        been earned until you buy real shares with it, from A$50.
       </p>
 
       {showAddChild && <AddChildModal onClose={() => setShowAddChild(false)} onDone={load} />}
       {showAddPartner && <AddPartnerModal onClose={() => setShowAddPartner(false)} onDone={load} />}
+      {cancelling && (
+        <Modal
+          title={cancelling.stop ? "Stop repeating?" : cancelling.repeats ? "Skip this one?" : "Cancel this chore?"}
+          onClose={() => setCancelling(null)}
+        >
+          <p className="text-sm text-ink/70">
+            {cancelling.stop
+              ? `"${cancelling.title}" comes off the list and won't repeat again.`
+              : cancelling.repeats
+                ? `"${cancelling.title}" is closed for this time and comes back on its next date.`
+                : `"${cancelling.title}" comes off the list.`}{" "}
+            No reward is paid.
+          </p>
+          <div className="flex justify-end gap-3">
+            <button
+              onClick={() => setCancelling(null)}
+              className="rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-bold hover:bg-sand-soft transition"
+            >
+              Keep it
+            </button>
+            <button
+              onClick={() => {
+                const { id, stop } = cancelling;
+                setCancelling(null);
+                void settle(id, (taskId) => api.cancelChore(taskId, stop));
+              }}
+              className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep transition"
+            >
+              {cancelling.stop ? "Stop repeating" : cancelling.repeats ? "Skip it" : "Cancel chore"}
+            </button>
+          </div>
+        </Modal>
+      )}
       {pinFor && <ResetPinModal child={pinFor} onClose={() => setPinFor(null)} />}
       {removing && <RemoveModal target={removing} onClose={() => setRemoving(null)} onDone={load} />}
       {addTaskFor && (
@@ -404,7 +454,7 @@ function AddTaskModal({
 }) {
   const [title, setTitle] = useState("");
   const [reward, setReward] = useState("2.00");
-  const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
+  const [dueDate, setDueDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [recurrence, setRecurrence] = useState<"OneTime" | "Daily" | "Weekly" | "Monthly">("OneTime");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -43,7 +43,14 @@ public sealed class ApproveTaskHandler(FamilyDbContext db, IEventPublisher publi
             task.Id, task.ChildId, task.Reward.Amount, task.Reward.Currency),
             partitionKey: task.ChildId.ToString(), ct);
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(Error.Conflict("task.state", "This chore has already been dealt with."));
+        }
         return Result.Success();
     }
 }

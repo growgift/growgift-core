@@ -90,13 +90,18 @@ export type Me = {
 
 export type PersonalDetails = Pick<Me, "firstName" | "familyName" | "phone" | "dateOfBirth">;
 
-export type JarKind = "ShortTerm" | "MediumTerm" | "LongTerm";
-
-export type Jar = {
-  kind: JarKind;
-  balance: number;
-  lockYears: number;
+export type JarKind = "Shares" | "Indices" | "Etfs";
+export type JarBalances = { shares: number; indices: number; etfs: number };
+export type JarChoice = { jar: JarKind; symbol: string; name: string };
+export type JarInvestment = {
+  id: string;
+  jar: JarKind;
+  symbol: string;
+  amountAud: number;
+  state: "placing" | "ordered" | "unconfirmed" | "not_placed";
+  createdAtUtc: string;
 };
+export type JarOptions = { minTotal: number; jars: { jar: JarKind; options: { symbol: string; name: string; about: string }[] }[] };
 
 const base = process.env.NEXT_PUBLIC_API_BASE ?? "/api/v1";
 
@@ -572,8 +577,10 @@ export const api = {
         loginCode: string | null;
         /** False once shares or jar money are recorded for the child. */
         canRemove?: boolean;
-        jars: { shortTerm: number; mediumTerm: number; longTerm: number };
-        pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean }[];
+        jars: JarBalances;
+        jarChoices: JarChoice[];
+        investments: JarInvestment[];
+        pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; upcoming: boolean }[];
       }[]
     >("/children");
   },
@@ -611,7 +618,9 @@ export const api = {
   getChildView() {
     return request<{
       name: string;
-      jars: { shortTerm: number; mediumTerm: number; longTerm: number; currency: string };
+      jars: JarBalances & { currency: string };
+      jarChoices: JarChoice[];
+      investments: JarInvestment[];
       pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean }[];
       giftedShares: { symbol: string; amount: number; currency: string; redeemedAtUtc: string }[];
     }>("/me/child-view");
@@ -625,6 +634,27 @@ export const api = {
 
   submitChore(taskId: string) {
     return request<void>(`/tasks/${taskId}/submit`, { method: "POST" });
+  },
+
+  jarOptions() {
+    return request<JarOptions>("/children/jar-options");
+  },
+
+  setJarChoice(childId: string, jar: JarKind, symbol: string) {
+    return request<void>(`/children/${childId}/jar-choices`, { method: "PUT", body: JSON.stringify({ jar, symbol }) });
+  },
+
+  /** Orders real shares with the jar money. The same key sent twice never buys twice. */
+  investJars(childId: string, idempotencyKey: string) {
+    return request<{ items: Omit<JarInvestment, "createdAtUtc">[] }>("/trading/jar-investments", {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ childId }),
+    });
+  },
+
+  cancelChore(taskId: string, stop: boolean) {
+    return request<void>(`/tasks/${taskId}/cancel?stop=${stop}`, { method: "POST" });
   },
 
   sendBackChore(taskId: string) {

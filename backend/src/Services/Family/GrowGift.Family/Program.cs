@@ -108,6 +108,29 @@ if (app.Environment.IsDevelopment())
             "UploadedAtUtc" timestamp with time zone NOT NULL
         );
         ALTER TABLE family.chore_tasks ADD COLUMN IF NOT EXISTS "SentBackAtUtc" timestamp with time zone;
+        CREATE TABLE IF NOT EXISTS family.jar_choices (
+            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "Jar" character varying(16) NOT NULL,
+            "Symbol" character varying(12) NOT NULL,
+            PRIMARY KEY ("ChildId", "Jar")
+        );
+        CREATE TABLE IF NOT EXISTS family.jar_investments (
+            "Id" uuid NOT NULL PRIMARY KEY,
+            "BatchId" uuid NOT NULL,
+            "ChildId" uuid NOT NULL,
+            "Jar" character varying(16) NOT NULL,
+            "Symbol" character varying(12) NOT NULL,
+            "AmountAud" numeric(18,4) NOT NULL,
+            "State" character varying(16) NOT NULL,
+            "OrderRef" character varying(100),
+            "CreatedAtUtc" timestamp with time zone NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_jar_investments_batch ON family.jar_investments ("BatchId");
+        CREATE INDEX IF NOT EXISTS ix_jar_investments_child ON family.jar_investments ("ChildId");
+        -- The jars used to be named after lock periods. Money already in them carries over.
+        UPDATE family.jar_entries SET "Jar" = 'Shares' WHERE "Jar" = 'ShortTerm';
+        UPDATE family.jar_entries SET "Jar" = 'Indices' WHERE "Jar" = 'MediumTerm';
+        UPDATE family.jar_entries SET "Jar" = 'Etfs' WHERE "Jar" = 'LongTerm';
         """);
 }
 app.UseAuthentication();
@@ -127,4 +150,5 @@ app.Use(async (ctx, next) =>
 app.MapHealthChecks("/healthz");
 GrowGift.Family.Api.FamilyEndpoints.Map(app);
 GrowGift.Family.Api.ChoreEndpoints.Map(app);
+GrowGift.Family.Api.JarEndpoints.Map(app);
 app.Run();

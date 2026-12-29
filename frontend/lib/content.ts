@@ -34,16 +34,16 @@ export const GIFTING_STEPS: Step[] = [
 export const FAMILY = {
   heading: "The family investing platform kids actually learn from",
   description:
-    "Give your kids tasks around the house and reward them when they're done. Every reward is split equally into three jars: one to spend, one to save for this year's goal, and one to grow for the long term. Along the way, simple money lessons and activities help them understand what their money can do.",
+    "Give your kids tasks around the house and reward them when they're done. Every reward is split equally into three jars: one for shares, one for market indices and one for ETFs. Once the jars hold A$50, you can turn the money into real investments. Along the way, simple money lessons and activities help them understand what their money can do.",
   features: [
     { bold: "You set the tasks.", rest: "Kids earn when they finish them." },
-    { bold: "Rewards split automatically", rest: "into Spend, Save and Grow jars." },
+    { bold: "Rewards split automatically", rest: "into Shares, Indices and ETFs jars." },
     { bold: "Money lessons and activities", rest: "that build good habits early." },
   ],
   jars: [
-    { name: "Spend", pct: "33%", note: "for day-to-day treats" },
-    { name: "Save", pct: "33%", note: "for this year's goal, like a birthday" },
-    { name: "Grow", pct: "34%", note: "for the long term, 10+ years" },
+    { name: "Shares", pct: "⅓", note: "in a company you choose" },
+    { name: "Indices", pct: "⅓", note: "following a market index" },
+    { name: "ETFs", pct: "⅓", note: "in a fund you choose" },
   ],
   cta: "Explore family investment",
 };

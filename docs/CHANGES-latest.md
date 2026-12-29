@@ -88,3 +88,15 @@
 - Chore history (approved chores, 10 to a page) for the child and for parents. Parents can set a new PIN for a child.
 - My Family is a main-menu page again. Emoji are replaced by GrowGift icons (`components/GGIcon.tsx`), and emails carry the logo mark.
 - Deployed databases need `infra/sql/family_chore_photos.sql`.
+
+## Three investment jars
+- The year locks are gone. Jars are now Shares, Indices and ETFs; rewards still split equally, and earlier balances carry over (Soon → Shares, Growing → Indices, Future → ETFs).
+- A parent picks what each child's jar buys from a fixed list (`Family/Domain/JarInvesting.cs`). Indices are bought through a tracking ETF.
+- From A$50 across the three jars, "Buy real shares" places one ViewTrade dollar order per jar, paid from cash in the ViewTrade account (the child's own account when `ChildAccounts:Enabled`, else the parent's). The A$20 minimum of an ordinary Buy doesn't apply.
+- Money leaves the jars before ordering and returns only when an order was definitely not placed. "Check ViewTrade" entries need a manual check.
+- Deployed databases need `infra/sql/family_jars.sql`, at the same time as the new Family service.
+
+## Repeating and cancelled chores
+- After a repeating chore is approved, the next one stays closed until its date (Sydney time). A late approval doesn't open the missed days.
+- A parent can cancel a chore with no reward; for a repeating one, "Skip this one" or "Stop repeating".
+- Approving the same chore twice at once pays only once.

@@ -5,6 +5,7 @@
 
 import { GGIcon } from "@/components/GGIcon";
 import { KidChores } from "@/components/KidChores";
+import { JARS, jarTotal } from "@/lib/jars";
 import { ChoreHistory } from "@/components/ChoreHistory";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,11 +14,7 @@ import { parseSession } from "@/lib/auth";
 
 type ChildView = Awaited<ReturnType<typeof api.getChildView>>;
 
-const jarMeta = [
-  { key: "shortTerm", icon: "jar", label: "Soon Jar", sub: "you can use this in 1 year", bg: "bg-kid-sky" },
-  { key: "mediumTerm", icon: "sprout", label: "Growing Jar", sub: "unlocks in 3 years", bg: "bg-kid-mint" },
-  { key: "longTerm", icon: "tree", label: "Future You Jar", sub: "for 18-year-old you", bg: "bg-kid-sun" },
-] as const;
+const jarColour = { shares: "bg-kid-sky", indices: "bg-kid-mint", etfs: "bg-kid-sun" } as const;
 
 export default function KidView() {
   const router = useRouter();
@@ -60,7 +57,7 @@ export default function KidView() {
     );
   }
 
-  const total = view.jars.shortTerm + view.jars.mediumTerm + view.jars.longTerm;
+  const total = jarTotal(view.jars);
 
   return (
     <div className="kid-bg min-h-[calc(100vh-4rem)]">
@@ -76,15 +73,29 @@ export default function KidView() {
         </div>
 
         <div className="grid gap-5 sm:grid-cols-3">
-          {jarMeta.map((j) => (
-            <div key={j.key} className={`rounded-[2rem] ${j.bg} p-6 text-center border-4 border-white shadow-card`}>
+          {JARS.map((j) => (
+            <div key={j.key} className={`rounded-[2rem] ${jarColour[j.key]} p-6 text-center border-4 border-white shadow-card`}>
               <GGIcon name={j.icon} badge className="h-20 w-20" />
-              <p className="font-display text-3xl font-bold mt-3">{j.label}</p>
+              <p className="font-display text-3xl font-bold mt-3">{j.kidLabel}</p>
               <p className="font-mono text-3xl font-bold mt-1">${view.jars[j.key].toFixed(2)}</p>
-              <p className="text-sm font-semibold text-ink/70 mt-2">{j.sub}</p>
+              <p className="text-sm font-semibold text-ink/70 mt-2">{view.jarChoices.find((c) => c.jar === j.kind)?.name ?? "A grown-up will choose"}</p>
             </div>
           ))}
         </div>
+
+        {view.investments.some((i) => i.state === "ordered") && (
+          <section className="space-y-3">
+            <h2 className="font-display text-4xl font-bold">Bought with your jars</h2>
+            {view.investments
+              .filter((i) => i.state === "ordered")
+              .map((i) => (
+                <p key={i.id} className="flex justify-between gap-3 rounded-3xl bg-white border-4 border-kid-mint px-5 py-4 text-lg font-bold">
+                  <span>{i.symbol}</span>
+                  <span className="font-mono">${i.amountAud.toFixed(2)}</span>
+                </p>
+              ))}
+          </section>
+        )}
 
         <KidChores chores={view.pendingTasks} onChanged={load} />
 

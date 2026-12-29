@@ -294,6 +294,8 @@ public static class FamilyEndpoints
                 && (t.State == TaskState.Open || t.State == TaskState.Submitted)).ToListAsync(ct);
             var taskIds = tasks.Select(t => t.Id).ToList();
             var withPhoto = await db.Photos.Where(p => taskIds.Contains(p.TaskId)).Select(p => p.TaskId).ToListAsync(ct);
+            var choices = await db.JarChoices.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
+            var investments = await db.JarInvestments.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
 
             var shares = new Dictionary<Guid, bool?>();
             var accounts = new Dictionary<Guid, bool?>();
@@ -313,12 +315,9 @@ public static class FamilyEndpoints
                     dateOfBirth = c.DateOfBirth,
                     loginCode = c.LoginCode,
                     canRemove = ChildRemovalPolicy.Check(shares[c.Id], wallet.Ledger.Count > 0, accounts[c.Id]).IsSuccess,
-                    jars = new
-                    {
-                        shortTerm = wallet.BalanceOf(JarKind.ShortTerm).Amount,
-                        mediumTerm = wallet.BalanceOf(JarKind.MediumTerm).Amount,
-                        longTerm = wallet.BalanceOf(JarKind.LongTerm).Amount
-                    },
+                    jars = JarEndpoints.Jars(wallet),
+                    jarChoices = JarEndpoints.Choices(choices.Where(x => x.ChildId == c.Id)),
+                    investments = JarEndpoints.History(investments.Where(x => x.ChildId == c.Id)),
                     pendingTasks = tasks.Where(t => t.ChildId == c.Id).Select(t => new
                     {
                         id = t.Id,
@@ -326,7 +325,10 @@ public static class FamilyEndpoints
                         reward = t.Reward.Amount,
                         state = t.State.ToString(),
                         hasPhoto = withPhoto.Contains(t.Id),
-                        sentBack = t.SentBackAtUtc != null
+                        sentBack = t.SentBackAtUtc != null,
+                        dueDate = t.DueDate,
+                        repeats = t.Recurrence != TaskRecurrence.OneTime,
+                        upcoming = t.IsUpcoming(ChoreTask.Today())
                     })
                 };
             }));
@@ -348,13 +350,7 @@ public static class FamilyEndpoints
             if (child.ChildLoginUserId != callerId && child.FamilyId != callerFamilyId) return Results.Forbid();
 
             var wallet = await db.Wallets.Include("_ledger").FirstAsync(w => w.ChildId == childId, ct);
-            return Results.Ok(new
-            {
-                shortTerm = wallet.BalanceOf(JarKind.ShortTerm).Amount,
-                mediumTerm = wallet.BalanceOf(JarKind.MediumTerm).Amount,
-                longTerm = wallet.BalanceOf(JarKind.LongTerm).Amount,
-                currency = wallet.Currency
-            });
+            return Results.Ok(JarEndpoints.Jars(wallet));
         }).RequireAuthorization("ChildReadOnly");
 
         // A logged-in child's own dashboard, found via their login user id
@@ -394,14 +390,10 @@ public static class FamilyEndpoints
             return Results.Ok(new
             {
                 name = child.DisplayName,
-                jars = new
-                {
-                    shortTerm = wallet.BalanceOf(JarKind.ShortTerm).Amount,
-                    mediumTerm = wallet.BalanceOf(JarKind.MediumTerm).Amount,
-                    longTerm = wallet.BalanceOf(JarKind.LongTerm).Amount,
-                    currency = wallet.Currency
-                },
-                pendingTasks = tasks.Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null }),
+                jars = JarEndpoints.Jars(wallet),
+                jarChoices = JarEndpoints.Choices(await db.JarChoices.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
+                investments = JarEndpoints.History(await db.JarInvestments.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
+                pendingTasks = tasks.Where(t => !t.IsUpcoming(ChoreTask.Today())).Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null }),
                 giftedShares = gifts.Select(g => new { g.Symbol, g.Amount, g.Currency, g.RedeemedAtUtc })
             });
         }).RequireAuthorization("ChildReadOnly");

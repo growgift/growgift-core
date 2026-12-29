@@ -3,12 +3,12 @@ using GrowGift.SharedKernel.Results;
 
 namespace GrowGift.Family.Domain;
 
-public enum JarKind { ShortTerm = 1, MediumTerm = 3, LongTerm = 10 }
+/// <summary>What a jar's money is meant to buy.</summary>
+public enum JarKind { Shares = 1, Indices = 2, Etfs = 3 }
 
 /// <summary>
-/// The wallet owns exactly three jars. Deposits are always split three ways
-/// with remainder cents assigned deterministically (short → medium → long) so
-/// the split is exact to the cent and reproducible in an audit. All movements
+/// The wallet owns exactly three jars. Each reward is split three ways; a spare cent goes to the jar that has
+/// received the least from rewards so far, so over time the jars never differ by more than a cent. All movements
 /// append to an immutable ledger; balances are derived, never set.
 /// </summary>
 public sealed class ChildWallet : AggregateRoot<Guid>
@@ -35,12 +35,14 @@ public sealed class ChildWallet : AggregateRoot<Guid>
         if (reward.IsZero || reward.IsNegative)
             return Result.Failure(Error.Validation("wallet.amount", "Reward must be positive."));
 
-        // Split to whole cents; distribute remainder deterministically.
+        // Split to whole cents. Spare cents go to whichever jar is behind (spending from a jar doesn't count).
         var totalCents = (long)decimal.Round(reward.Amount * 100m, 0, MidpointRounding.ToEven);
         var baseCents = totalCents / 3;
         var remainder = totalCents - baseCents * 3;
 
-        var jars = new[] { JarKind.ShortTerm, JarKind.MediumTerm, JarKind.LongTerm };
+        var jars = new[] { JarKind.Shares, JarKind.Indices, JarKind.Etfs }
+            .OrderBy(j => _ledger.Where(e => e.Jar == j && e.Reference.StartsWith("task:")).Sum(e => e.Amount.Amount))
+            .ToArray(); // a tie keeps the order shares, indices, ETFs
         for (var i = 0; i < jars.Length; i++)
         {
             var cents = baseCents + (i < remainder ? 1 : 0);
@@ -53,19 +55,19 @@ public sealed class ChildWallet : AggregateRoot<Guid>
         return Result.Success();
     }
 
-    public Result Withdraw(JarKind jar, Money amount, string reason, DateOnly today, DateOnly jarOpenedOn)
+    /// <summary>Takes money out of a jar to buy shares with. There is no time lock.</summary>
+    public Result Withdraw(JarKind jar, Money amount, string reason)
     {
-        var lockYears = (int)jar;
-        if (jarOpenedOn.AddYears(lockYears) > today)
-            return Result.Failure(Error.Forbidden("jar.locked",
-                $"The {jar} jar unlocks {lockYears} year(s) after opening."));
-
         if (BalanceOf(jar).CompareTo(amount) < 0)
             return Result.Failure(Error.Validation("jar.insufficient", "Insufficient jar balance."));
 
         _ledger.Add(JarEntry.Withdrawal(Id, jar, amount, reason));
         return Result.Success();
     }
+
+    /// <summary>Puts money back when a purchase definitely didn't happen.</summary>
+    public void Return(JarKind jar, Money amount, string reason) =>
+        _ledger.Add(JarEntry.Deposit(Id, jar, amount, reason));
 
     public static class Events
     {

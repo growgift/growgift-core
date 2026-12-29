@@ -335,6 +335,7 @@ app.MapOnboardingEndpoints();
 app.MapChildAccountEndpoints();
 app.MapPortfolioEndpoints();
 app.MapTradingEndpoints();
+app.MapJarInvestmentEndpoints();
 app.MapRedemptionEndpoints();
 
 // DEVELOPMENT ONLY: hit ViewTrade directly and report exactly what comes

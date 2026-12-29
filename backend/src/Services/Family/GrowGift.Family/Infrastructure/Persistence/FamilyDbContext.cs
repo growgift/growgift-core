@@ -11,6 +11,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
     public DbSet<ChildWallet> Wallets => Set<ChildWallet>();
     public DbSet<ChoreTask> Tasks => Set<ChoreTask>();
     public DbSet<ChorePhoto> Photos => Set<ChorePhoto>();
+    public DbSet<JarChoice> JarChoices => Set<JarChoice>();
+    public DbSet<JarInvestment> JarInvestments => Set<JarInvestment>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -67,13 +69,36 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
             e.HasIndex(x => new { x.WalletId, x.Jar });
         });
 
+        b.Entity<JarChoice>(e =>
+        {
+            e.ToTable("jar_choices");
+            e.HasKey(x => new { x.ChildId, x.Jar });
+            e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Symbol).HasMaxLength(12);
+            e.HasOne<Child>().WithMany().HasForeignKey(x => x.ChildId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<JarInvestment>(e =>
+        {
+            e.ToTable("jar_investments");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Symbol).HasMaxLength(12);
+            e.Property(x => x.State).HasMaxLength(16);
+            e.Property(x => x.OrderRef).HasMaxLength(100);
+            e.Property(x => x.AmountAud).HasPrecision(18, 4);
+            e.HasIndex(x => x.BatchId);
+            e.HasIndex(x => x.ChildId);
+        });
+
         b.Entity<ChoreTask>(e =>
         {
             e.ToTable("chore_tasks");
             e.HasKey(x => x.Id);
             e.Property(x => x.Title).HasMaxLength(120);
             e.Property(x => x.Description).HasMaxLength(2000);
-            e.Property(x => x.State).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(16).IsConcurrencyToken();
             e.Property(x => x.Recurrence).HasConversion<string>().HasMaxLength(16);
             e.OwnsOne(x => x.Reward, m =>
             {
