@@ -186,6 +186,25 @@ public static class FamilyEndpoints
             return Results.Ok(new { member = await db.Children.AnyAsync(c => c.Id == childId && c.FamilyId == familyId, ct) });
         });
 
+        // A forgotten PIN: the parent sets a new one. It also clears a lock caused by wrong guesses.
+        v1.MapPut("/children/{childId:guid}/pin", async (Guid childId, [FromBody] ResetPinRequest body, ClaimsPrincipal user,
+            FamilyDbContext db, IHttpClientFactory httpFactory, CancellationToken ct) =>
+        {
+            var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var familyId = await GetEffectiveFamilyIdAsync(callerId, db, ct);
+            var child = await db.Children.AsNoTracking().FirstOrDefaultAsync(c => c.Id == childId && c.FamilyId == familyId, ct);
+            if (child?.ChildLoginUserId is not { } loginId)
+                return Results.NotFound(new { error = new { code = "child.not_found", message = "That child isn't in your family." } });
+            if (body.Pin is not { Length: >= 4 and <= 6 } pin || !pin.All(char.IsAsciiDigit))
+                return Results.BadRequest(new { error = new { code = "child.pin", message = "The PIN must be 4 to 6 digits." } });
+
+            var changed = await httpFactory.CreateClient("identity")
+                .PutAsJsonAsync($"/api/v1/auth/internal/v1/child-accounts/{loginId}/pin", new { pin }, ct);
+            return changed.IsSuccessStatusCode
+                ? Results.NoContent()
+                : Results.Json(new { error = new { code = "child.pin_not_changed", message = "Couldn't change the PIN right now. Please try again." } }, statusCode: 502);
+        }).RequireAuthorization("Parent");
+
         // Removes a child who was added by mistake, along with their login and chores.
         v1.MapDelete("/children/{childId:guid}", async (Guid childId, ClaimsPrincipal user, FamilyDbContext db,
             IHttpClientFactory httpFactory, IConfiguration config, CancellationToken ct) =>
@@ -273,10 +292,8 @@ public static class FamilyEndpoints
             var wallets = await db.Wallets.Include("_ledger").Where(w => childIds.Contains(w.ChildId)).ToListAsync(ct);
             var tasks = await db.Tasks.Where(t => childIds.Contains(t.ChildId)
                 && (t.State == TaskState.Open || t.State == TaskState.Submitted)).ToListAsync(ct);
-            var history = (await db.Tasks.AsNoTracking()
-                    .Where(t => childIds.Contains(t.ChildId) && t.State == TaskState.Approved)
-                    .OrderByDescending(t => t.ApprovedAtUtc).ToListAsync(ct))
-                .ToLookup(t => t.ChildId);
+            var taskIds = tasks.Select(t => t.Id).ToList();
+            var withPhoto = await db.Photos.Where(p => taskIds.Contains(p.TaskId)).Select(p => p.TaskId).ToListAsync(ct);
 
             var shares = new Dictionary<Guid, bool?>();
             var accounts = new Dictionary<Guid, bool?>();
@@ -307,15 +324,9 @@ public static class FamilyEndpoints
                         id = t.Id,
                         title = t.Title,
                         reward = t.Reward.Amount,
-                        state = t.State.ToString()
-                    }),
-                    // Newest first.
-                    approvedTasks = history[c.Id].Select(t => new
-                    {
-                        id = t.Id,
-                        title = t.Title,
-                        reward = t.Reward.Amount,
-                        approvedAtUtc = t.ApprovedAtUtc
+                        state = t.State.ToString(),
+                        hasPhoto = withPhoto.Contains(t.Id),
+                        sentBack = t.SentBackAtUtc != null
                     })
                 };
             }));
@@ -364,12 +375,21 @@ public static class FamilyEndpoints
             var tasks = await db.Tasks.AsNoTracking()
                 .Where(t => t.ChildId == child.Id && (t.State == TaskState.Open || t.State == TaskState.Submitted))
                 .ToListAsync(ct);
+            var taskIds = tasks.Select(t => t.Id).ToList();
+            var withPhoto = await db.Photos.Where(p => taskIds.Contains(p.TaskId)).Select(p => p.TaskId).ToListAsync(ct);
 
-            var gifting = httpFactory.CreateClient("gifting");
-            var giftsResponse = await gifting.GetAsync($"/api/v1/internal/v1/gifts/for-child/{child.Id}", ct);
-            var gifts = giftsResponse.IsSuccessStatusCode
-                ? await giftsResponse.Content.ReadFromJsonAsync<List<ChildGiftResponse>>(ct) ?? []
-                : []; // non-fatal — the rest of the dashboard (jars, chores) still renders fine without it
+            // Not essential: jars and chores still show if Gifting is down.
+            List<ChildGiftResponse> gifts = [];
+            try
+            {
+                var giftsResponse = await httpFactory.CreateClient("gifting").GetAsync($"/api/v1/internal/v1/gifts/for-child/{child.Id}", ct);
+                if (giftsResponse.IsSuccessStatusCode)
+                    gifts = await giftsResponse.Content.ReadFromJsonAsync<List<ChildGiftResponse>>(ct) ?? [];
+            }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                       || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+            }
 
             return Results.Ok(new
             {
@@ -381,7 +401,7 @@ public static class FamilyEndpoints
                     longTerm = wallet.BalanceOf(JarKind.LongTerm).Amount,
                     currency = wallet.Currency
                 },
-                pendingTasks = tasks.Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString() }),
+                pendingTasks = tasks.Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null }),
                 giftedShares = gifts.Select(g => new { g.Symbol, g.Amount, g.Currency, g.RedeemedAtUtc })
             });
         }).RequireAuthorization("ChildReadOnly");
@@ -394,6 +414,7 @@ public static class FamilyEndpoints
 
     public sealed record CreateChildRequest(string DisplayName, DateOnly DateOfBirth, string Pin, string? Currency, Guid FamilyId = default);
     public sealed record AddPartnerRequest(string Email);
+    public sealed record ResetPinRequest(string? Pin);
     public sealed record CreateTaskRequest(Guid ChildId, string Title, string? Description,
         decimal RewardAmount, string? Currency, DateOnly DueDate, TaskRecurrence Recurrence, bool RequiresPhotoProof);
 }

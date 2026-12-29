@@ -66,6 +66,14 @@ export type ShippingAddress = {
   phone?: string | null;
 };
 
+export type ChoreHistoryPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalEarned: number;
+  items: { id: string; title: string; reward: number; approvedAtUtc: string; hasPhoto: boolean }[];
+};
+
 export type Me = {
   id: string;
   email: string;
@@ -565,9 +573,7 @@ export const api = {
         /** False once shares or jar money are recorded for the child. */
         canRemove?: boolean;
         jars: { shortTerm: number; mediumTerm: number; longTerm: number };
-        pendingTasks: { id: string; title: string; reward: number; state: string }[];
-        /** Newest first. */
-        approvedTasks?: { id: string; title: string; reward: number; approvedAtUtc: string }[];
+        pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean }[];
       }[]
     >("/children");
   },
@@ -606,9 +612,43 @@ export const api = {
     return request<{
       name: string;
       jars: { shortTerm: number; mediumTerm: number; longTerm: number; currency: string };
-      pendingTasks: { id: string; title: string; reward: number; state: string }[];
+      pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean }[];
       giftedShares: { symbol: string; amount: number; currency: string; redeemedAtUtc: string }[];
     }>("/me/child-view");
+  },
+
+  /** Approved chores, ten to a page. No childId = the signed-in child's own. */
+  choreHistory(page: number, childId?: string) {
+    const path = childId ? `/children/${childId}/chore-history` : "/me/chore-history";
+    return request<ChoreHistoryPage>(`${path}?page=${page}`);
+  },
+
+  submitChore(taskId: string) {
+    return request<void>(`/tasks/${taskId}/submit`, { method: "POST" });
+  },
+
+  sendBackChore(taskId: string) {
+    return request<void>(`/tasks/${taskId}/send-back`, { method: "POST" });
+  },
+
+  reopenChore(taskId: string) {
+    return request<void>(`/tasks/${taskId}/reopen`, { method: "POST" });
+  },
+
+  uploadChorePhoto(taskId: string, jpeg: Blob) {
+    return request<void>(`/tasks/${taskId}/photo`, { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } });
+  },
+
+  /** The photo itself. Fetched with the sign-in token, so it can't simply be linked to. */
+  async chorePhoto(taskId: string): Promise<Blob> {
+    const token = getToken();
+    const res = await fetch(`${base}/tasks/${taskId}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new ApiError(res.status, "photo.unavailable", "Couldn't load that photo.");
+    return res.blob();
+  },
+
+  resetChildPin(childId: string, pin: string) {
+    return request<void>(`/children/${childId}/pin`, { method: "PUT", body: JSON.stringify({ pin }) });
   },
 
   createTask(input: {

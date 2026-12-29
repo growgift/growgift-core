@@ -1,5 +1,6 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -53,9 +54,7 @@ export default function KidLoginPage() {
     <div className="kid-bg min-h-[calc(100vh-4rem)]">
       <div className="mx-auto max-w-md px-5 py-14 space-y-8">
         <div className="text-center space-y-3">
-          <span className="kid-bob inline-block text-8xl" aria-hidden="true">
-            🐷
-          </span>
+          <GGIcon name="piggy" badge className="kid-bob h-28 w-28" />
           <h1 className="font-display text-5xl font-bold">Hi there, money explorer!</h1>
           <p className="text-lg text-ink/75">Type your secret code and PIN to see your jars.</p>
         </div>
@@ -68,7 +67,7 @@ export default function KidLoginPage() {
           className="rounded-[2rem] border-4 border-kid-blue bg-white p-7 space-y-6 shadow-card"
         >
           <label className="block text-center">
-            <span className="text-base font-extrabold text-kid-blue">🔑 Your login code</span>
+            <span className="text-base font-extrabold text-kid-blue"><GGIcon name="key" /> Your login code</span>
             <input
               autoFocus
               inputMode="numeric"
@@ -82,7 +81,7 @@ export default function KidLoginPage() {
             />
           </label>
           <label className="block text-center">
-            <span className="text-base font-extrabold text-kid-blue">🔒 Your secret PIN</span>
+            <span className="text-base font-extrabold text-kid-blue"><GGIcon name="lock" /> Your secret PIN</span>
             <div className="relative mt-2">
               <input
                 type={showPin ? "text" : "password"}
@@ -100,7 +99,7 @@ export default function KidLoginPage() {
                 aria-label={showPin ? "Hide PIN" : "Show PIN"}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-2xl"
               >
-                {showPin ? "🙈" : "👀"}
+                <GGIcon name={showPin ? "eyeOff" : "eye"} className="h-7 w-7" />
               </button>
             </div>
           </label>
@@ -116,7 +115,7 @@ export default function KidLoginPage() {
             disabled={!loginCode || !pin || busy}
             className="w-full rounded-full bg-kid-blue text-white py-4 text-xl font-extrabold hover:brightness-110 disabled:opacity-40 transition shadow-lift"
           >
-            {busy ? "Checking…" : "Let's go! 🚀"}
+            {busy ? "Checking…" : <>Let&apos;s go! <GGIcon name="rocket" /></>}
           </button>
         </form>
 

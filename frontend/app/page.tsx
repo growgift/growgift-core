@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GGIcon } from "@/components/GGIcon";
 import { PhotoSlot } from "@/components/PhotoSlot";
 import { GiftingSteps } from "@/components/GiftingSteps";
 import { FAMILY } from "@/lib/content";
@@ -55,7 +56,7 @@ export default function Landing() {
             <ul className="space-y-2 text-white/90">
               {FAMILY.features.map((f) => (
                 <li key={f.bold} className="flex gap-3">
-                  <span aria-hidden="true" className="text-sand">✓</span>
+                  <GGIcon name="check" className="h-4 w-4 text-sand" />
                   <span>
                     <strong>{f.bold}</strong> {f.rest}
                   </span>

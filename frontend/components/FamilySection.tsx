@@ -7,6 +7,9 @@ import { parseSession, useRequireAuth } from "@/lib/auth";
 import { childAccountView, childOnboardingUrl } from "@/lib/childAccounts";
 import { Modal, AddChildModal } from "@/components/FamilyModals";
 import { ChoreHistory } from "@/components/ChoreHistory";
+import { ViewPhotoButton } from "@/components/ChorePhoto";
+import { ResetPinModal } from "@/components/ResetPinModal";
+import { GGIcon } from "@/components/GGIcon";
 
 type ChildRow = Awaited<ReturnType<typeof api.listChildren>>[number];
 
@@ -34,6 +37,7 @@ export function FamilySection() {
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.getChildAccounts>> | null>(null);
   const [removing, setRemoving] = useState<{ kind: "child" | "partner"; id: string; name: string } | null>(null);
   const [approving, setApproving] = useState<string | null>(null);
+  const [pinFor, setPinFor] = useState<ChildRow | null>(null);
   const [becomingParent, setBecomingParent] = useState(false);
   // Tracks the promotion locally rather than waiting for a full page
   // reload — api.becomeParent() already refreshes the stored token, but
@@ -73,14 +77,14 @@ export function FamilySection() {
     }
   }
 
-  async function approve(taskId: string) {
+  async function settle(taskId: string, action: (id: string) => Promise<void>) {
     if (approving) return;
     setApproving(taskId);
     let failure: string | null = null;
     try {
-      await api.approveTask(taskId);
+      await action(taskId);
     } catch (e) {
-      failure = e instanceof ApiError ? e.message : "Approval failed — try again.";
+      failure = e instanceof ApiError ? e.message : "That didn't work — try again.";
     }
     // Reload either way, so a chore that is already approved drops off the list instead of keeping its button.
     await load();
@@ -92,7 +96,7 @@ export function FamilySection() {
 
   if (!isParent) {
     return (
-      <section className="ticket p-8 text-center space-y-5">
+      <section className="ticket mx-auto my-16 max-w-lg p-8 text-center space-y-5">
         <h2 className="font-display text-3xl font-semibold">Set up your family</h2>
         <p className="text-ink/70">
           You&apos;re signed in — no need to create another account. This just adds family features to the one
@@ -112,11 +116,11 @@ export function FamilySection() {
   }
 
   return (
-    <section className="space-y-6">
+    <section className="mx-auto max-w-6xl px-5 py-14 space-y-8">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="w-full">
-          <h2 className="font-display text-2xl font-semibold">My family</h2>
-          <p className="text-sm text-ink/70 mt-1">
+          <h1 className="font-display text-5xl font-semibold">My family</h1>
+          <p className="text-ink/70 mt-2">
             Approve chores, watch jars grow, and hand it all over — officially — at 18.
           </p>
         </div>
@@ -157,7 +161,7 @@ export function FamilySection() {
 
       {children?.length === 0 && (
         <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-12 text-center space-y-3">
-          <span className="text-5xl">🌱</span>
+          <GGIcon name="sprout" badge className="h-20 w-20" />
           <p className="font-display text-2xl">Plant the first branch</p>
           <p className="text-ink/60 text-sm">Add your first child to open their three savings jars.</p>
           <button
@@ -169,7 +173,7 @@ export function FamilySection() {
         </div>
       )}
 
-      <div className="grid gap-6">
+      <div className="grid gap-8 lg:grid-cols-2">
         {children?.map((child) => {
           const total = child.jars.shortTerm + child.jars.mediumTerm + child.jars.longTerm;
           const age = Math.floor(
@@ -185,7 +189,12 @@ export function FamilySection() {
                   <h2 className="font-display text-2xl">{child.name}</h2>
                   <p className="text-xs text-ink/60">{age} yrs · transfers at 18</p>
                   {child.loginCode && (
-                    <p className="text-xs text-ink/50 font-mono mt-0.5">Kids&apos; login code: {child.loginCode}</p>
+                    <p className="text-sm text-ink/60 mt-0.5">
+                      Kids&apos; login code: <span className="font-mono">{child.loginCode}</span>{" "}
+                      <button type="button" onClick={() => setPinFor(child)} className="ml-2 font-bold text-bronze hover:underline">
+                        Reset PIN
+                      </button>
+                    </p>
                   )}
                 </div>
                 <div className="text-right">
@@ -204,11 +213,11 @@ export function FamilySection() {
               {accounts?.enabled && (
                 <div className="px-6 py-3 border-b-[1.5px] border-ink/10 text-sm">
                   {childAccountView(accounts.accounts, child.id) === "approved" ? (
-                    <p>✓ Share account open — {child.name} can receive shares.</p>
+                    <p><GGIcon name="check" /> Share account open — {child.name} can receive shares.</p>
                   ) : childAccountView(accounts.accounts, child.id) === "waiting" ? (
-                    <p>⏳ Share account application waiting for verification.</p>
+                    <p><GGIcon name="clock" /> Share account application waiting for verification.</p>
                   ) : (
-                    <Link href={childOnboardingUrl(child, "/profile?tab=family")} className="font-semibold text-bronze hover:underline">
+                    <Link href={childOnboardingUrl(child, "/family")} className="font-semibold text-bronze hover:underline">
                       Open a share account for {child.name}
                     </Link>
                   )}
@@ -236,27 +245,37 @@ export function FamilySection() {
                   </button>
                 </div>
                 {child.pendingTasks.length === 0 && (
-                  <p className="text-base text-ink/70">No open chores. 🌱</p>
+                  <p className="text-base text-ink/70">No open chores.</p>
                 )}
                 {child.pendingTasks.map((t) => (
                   <div key={t.id} className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-base font-semibold">{t.title}</p>
-                      <p className="text-sm text-ink/60">{t.state}</p>
+                      <p className="text-sm text-ink/60">{t.state === "Submitted" ? "Marked as done" : t.sentBack ? "Sent back to try again" : "Not done yet"}</p>
+                      {t.hasPhoto && <ViewPhotoButton taskId={t.id} title={t.title} />}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="font-mono text-base">${t.reward.toFixed(2)}</span>
+                      {t.state === "Submitted" && (
+                        <button
+                          onClick={() => settle(t.id, api.sendBackChore)}
+                          disabled={approving !== null}
+                          className="rounded-full border-[1.5px] border-ink px-4 py-2 text-sm font-bold hover:bg-sand-soft disabled:opacity-40 transition"
+                        >
+                          Send back
+                        </button>
+                      )}
                       <button
-                        onClick={() => approve(t.id)}
+                        onClick={() => settle(t.id, api.approveTask)}
                         disabled={approving !== null}
                         className="rounded-full bg-brand text-white px-5 py-2 text-sm font-bold hover:bg-brand-deep disabled:opacity-40 transition"
                       >
-                        {approving === t.id ? "Approving…" : "Approve"}
+                        {approving === t.id ? "Saving…" : "Approve"}
                       </button>
                     </div>
                   </div>
                 ))}
-                <ChoreHistory chores={child.approvedTasks ?? []} />
+                <ChoreHistory childId={child.id} refreshKey={child.pendingTasks.map((t) => t.id).join()} />
               </div>
             </section>
           );
@@ -270,6 +289,7 @@ export function FamilySection() {
 
       {showAddChild && <AddChildModal onClose={() => setShowAddChild(false)} onDone={load} />}
       {showAddPartner && <AddPartnerModal onClose={() => setShowAddPartner(false)} onDone={load} />}
+      {pinFor && <ResetPinModal child={pinFor} onClose={() => setPinFor(null)} />}
       {removing && <RemoveModal target={removing} onClose={() => setRemoving(null)} onDone={load} />}
       {addTaskFor && (
         <AddTaskModal child={addTaskFor} onClose={() => setAddTaskFor(null)} onDone={load} />

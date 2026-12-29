@@ -27,6 +27,8 @@ public sealed class ChoreTask : AggregateRoot<Guid>
     public string? PhotoProofObjectKey { get; private set; }
     public TaskState State { get; private set; }
     public DateTimeOffset? ApprovedAtUtc { get; private set; }
+    /// <summary>Set while a parent's "have another go" is waiting on the child.</summary>
+    public DateTimeOffset? SentBackAtUtc { get; private set; }
 
     public static Result<ChoreTask> Create(Guid childId, Guid parentId, string title, string? description,
         Money reward, DateOnly dueDate, TaskRecurrence recurrence, bool requiresPhotoProof)
@@ -59,7 +61,29 @@ public sealed class ChoreTask : AggregateRoot<Guid>
             return Result.Failure(Error.Validation("task.proof", "This task needs a photo before it can be submitted."));
 
         PhotoProofObjectKey = photoProofObjectKey;
+        SentBackAtUtc = null;
         State = TaskState.Submitted;
+        return Result.Success();
+    }
+
+    /// <summary>The child says it isn't finished after all.</summary>
+    public Result Reopen()
+    {
+        if (State != TaskState.Submitted)
+            return Result.Failure(Error.Conflict("task.state", $"Task is {State}; only Submitted tasks can be reopened."));
+        State = TaskState.Open;
+        return Result.Success();
+    }
+
+    /// <summary>The parent isn't satisfied it's done: it goes back on the child's to-do list, photo and all.</summary>
+    public Result SendBack(Guid parentId)
+    {
+        if (parentId != CreatedByParentId)
+            return Result.Failure(Error.Forbidden("task.approver", "Only the parent who created this task can send it back."));
+        if (State != TaskState.Submitted)
+            return Result.Failure(Error.Conflict("task.state", $"Task is {State}; only Submitted tasks can be sent back."));
+        State = TaskState.Open;
+        SentBackAtUtc = DateTimeOffset.UtcNow;
         return Result.Success();
     }
 
@@ -73,6 +97,7 @@ public sealed class ChoreTask : AggregateRoot<Guid>
         if (!approvable)
             return Result.Failure(Error.Conflict("task.state", $"Task is {State} and can't be approved."));
 
+        SentBackAtUtc = null;
         State = TaskState.Approved;
         ApprovedAtUtc = DateTimeOffset.UtcNow;
         Raise(new Events.Approved(Id, ChildId, Reward.Amount, Reward.Currency));

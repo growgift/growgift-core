@@ -1,5 +1,6 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -65,7 +66,7 @@ function Kyc() {
   if (!needsBrokerageCheck(session)) {
     return (
       <div className="mx-auto max-w-xl px-5 py-20 text-center space-y-4">
-        <span className="text-5xl">✅</span>
+        <GGIcon name="check" badge className="h-20 w-20" />
         <h1 className="font-display text-4xl font-semibold">You&apos;re already verified</h1>
         <button
           onClick={() => router.push(then)}
@@ -103,7 +104,7 @@ function Kyc() {
             disabled={busy}
             className="w-full rounded-full border-[1.5px] border-dashed border-sand-deep text-ink py-3 font-semibold hover:bg-sand/20 disabled:opacity-40 transition"
           >
-            {busy ? "Verifying…" : "🛠 Simulate verification (dev only)"}
+            {busy ? "Verifying…" : <><GGIcon name="tools" /> Simulate verification (dev only)</>}
           </button>
         )}
         {error && <p className="text-sm text-red-700">{error}</p>}
@@ -140,7 +141,7 @@ function Kyc() {
       </div>
 
       <div className="flex items-center gap-4 rounded-2xl border-[1.5px] border-ink/15 bg-sand-soft px-5 py-4">
-        <span aria-hidden="true" className="text-2xl">📄</span>
+        <GGIcon name="document" badge className="h-10 w-10" />
         <div>
           <p className="font-semibold text-sm">Have your photo ID ready</p>
           <p className="text-xs text-ink/60">Passport, driver licence, or national ID</p>
@@ -161,13 +162,13 @@ function Kyc() {
           disabled={busy}
           className="w-full rounded-full border-[1.5px] border-dashed border-sand-deep text-ink py-3 font-semibold hover:bg-sand/20 disabled:opacity-40 transition"
         >
-          {busy ? "Verifying…" : "🛠 Simulate verification (dev only)"}
+          {busy ? "Verifying…" : <><GGIcon name="tools" /> Simulate verification (dev only)</>}
         </button>
       )}
       {error && <p className="text-sm text-center text-red-700">{error}</p>}
 
       <p className="text-center text-xs text-ink/60">
-        🔒 Encrypted &amp; secured. Verified in partnership with accredited financial institutions.
+        <GGIcon name="lock" /> Encrypted &amp; secured. Verified in partnership with accredited financial institutions.
       </p>
       <Link href={then} className="inline-block rounded-full border-[1.5px] border-ink/30 px-5 py-2 text-sm font-semibold hover:border-ink">
         ← Back

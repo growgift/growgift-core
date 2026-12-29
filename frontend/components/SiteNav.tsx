@@ -1,5 +1,6 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -185,7 +186,7 @@ export function SiteNav() {
           aria-label={open ? "Close menu" : "Open menu"}
           className="rounded-lg border-[1.5px] border-ink/30 px-3 py-1.5 text-sm font-semibold"
         >
-          {open ? "✕" : "☰"}
+          <GGIcon name={open ? "close" : "menu"} className="h-5 w-5" />
         </button>
       </div>
       {open && (

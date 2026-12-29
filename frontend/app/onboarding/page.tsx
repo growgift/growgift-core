@@ -1,5 +1,6 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
 import { BrandIcon } from "@/components/BrandIcon";
 import { verificationMessage } from "@/lib/verification";
 import { Suspense, useEffect, useState } from "react";
@@ -533,7 +534,7 @@ function Onboarding() {
                           checked ? "border-brand bg-brand text-white" : "border-ink/20 bg-white hover:border-ink"
                         }`}
                       >
-                        {checked ? "✓ " : ""}
+                        {checked && <><GGIcon name="check" /> </>}
                         {opt}
                       </button>
                     );
@@ -620,7 +621,7 @@ function Onboarding() {
               <div key={f.id} className="flex items-center justify-between gap-3">
                 <span className="text-sm">{f.label}</span>
                 {uploaded.has(f.id) ? (
-                  <span className="text-xs font-bold text-bronze">✓ Uploaded</span>
+                  <span className="text-xs font-bold text-bronze"><GGIcon name="check" /> Uploaded</span>
                 ) : (
                   <input
                     type="file"

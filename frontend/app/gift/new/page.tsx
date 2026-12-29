@@ -1,5 +1,7 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
+import { collectionIcon } from "@/lib/collectionIcons";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -131,7 +133,7 @@ function GiftBuilder() {
                 <ul className="space-y-0.5 text-[13px]">
                   {BOX_BULLETS.map((t) => (
                     <li key={t} className="flex gap-2">
-                      <span aria-hidden="true" className="text-bronze">✓</span>
+                      <GGIcon name="check" className="h-4 w-4 text-bronze" />
                       <span>{t}</span>
                     </li>
                   ))}
@@ -174,7 +176,7 @@ function GiftBuilder() {
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-sand px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider">
                 Recommended · most popular
               </span>
-              <p className="text-4xl" aria-hidden="true">🎮 🚀 🌍</p>
+              <p className="flex justify-center gap-2"><GGIcon name="game" badge className="h-14 w-14" /><GGIcon name="rocket" badge className="h-14 w-14" /><GGIcon name="globe" badge className="h-14 w-14" /></p>
               <p className="font-display text-2xl">Interests &amp; Hobbies</p>
               <p className="text-sm text-ink/70">Curated companies that kids know and love, matched to their passions.</p>
               <button onClick={() => setMode("interests")} className={`${btnDark} w-full`}>
@@ -182,7 +184,7 @@ function GiftBuilder() {
               </button>
             </div>
             <div className="rounded-3xl border border-ink/15 bg-white p-6 text-center space-y-3">
-              <p className="text-4xl" aria-hidden="true">🔎</p>
+              <p><GGIcon name="search" badge className="h-14 w-14" /></p>
               <p className="font-display text-2xl">Advanced Stock Screener</p>
               <p className="text-sm text-ink/70">Search and compare our vetted list of shares and ETFs to find the ideal starter share.</p>
               <button onClick={() => setMode("screener")} className={`${btnLight} w-full`}>
@@ -339,7 +341,7 @@ function InterestsPicker({ feed, slug, onSlug, onSelect }: { feed: PriceFeed; sl
               c.slug === active.slug ? "border-brand bg-brand text-white" : "border-ink/20 bg-white hover:border-ink"
             }`}
           >
-            <span aria-hidden="true">{c.emoji}</span> {c.name}
+            <GGIcon name={collectionIcon(c.slug)} /> {c.name}
           </button>
         ))}
       </div>

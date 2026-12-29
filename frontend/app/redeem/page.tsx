@@ -1,5 +1,6 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
 import { BrandIcon } from "@/components/BrandIcon";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -398,7 +399,7 @@ function RedeemForm() {
                 {preview.giverName && (
                   <p className="text-sm font-bold uppercase tracking-wide text-[#B4533A]">From {preview.giverName}</p>
                 )}
-                <p className="gift-pop text-5xl" aria-hidden="true">🌟</p>
+                <p><GGIcon name="sparkle" badge className="gift-pop h-16 w-16" /></p>
                 <p className="text-3xl font-semibold">
                   ${preview.amount.toFixed(2)} {preview.currency} of <SpinningText text={preview.symbol} />
                 </p>
@@ -417,7 +418,7 @@ function RedeemForm() {
                 disabled={busy}
                 className="w-full rounded-full bg-brand text-white py-3 font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors"
               >
-                {busy ? "Claiming…" : "Claim this gift ✨"}
+                {busy ? "Claiming…" : <>Claim this gift <GGIcon name="sparkle" /></>}
               </button>
               <p className="text-xs text-ink/50">
                 {preview.giverName ?? "The giver"} will receive an email once you claim your gift.
@@ -429,7 +430,7 @@ function RedeemForm() {
 
       {phase === "recipient" && (
         <div className="space-y-6 text-center">
-          <span className="text-6xl">👪</span>
+          <GGIcon name="family" badge className="h-20 w-20" />
           <h1 className="font-display text-5xl font-semibold">Who&apos;s this for?</h1>
           <p className="text-ink/70">
             Shares are held in your account on their behalf until they&apos;re old enough to take over.
@@ -437,7 +438,7 @@ function RedeemForm() {
 
           <div className="text-left">
             <button onClick={() => proceedToClaim()} disabled={busy} className={`${treeCard} bg-sand`}>
-              <span aria-hidden="true" className="text-2xl">👤</span>
+              <GGIcon name="person" badge className="h-10 w-10" />
               <span>
                 <span className="block font-semibold">{parentName ? `You (${parentName.split(" ")[0]})` : "You"}</span>
                 <span className="block text-sm text-ink/60">Parent &amp; account owner</span>
@@ -449,7 +450,7 @@ function RedeemForm() {
               {familyChildren?.map((c) => (
                 <li key={c.id} className="relative pl-6 pt-3 before:absolute before:left-0 before:top-1/2 before:w-6 before:border-t-2 before:border-ink/20">
                   <button onClick={() => chooseChild(c)} disabled={busy} className={`${treeCard} bg-white`}>
-                    <span aria-hidden="true" className="text-2xl">🧒</span>
+                    <GGIcon name="child" badge className="h-10 w-10" />
                     <span>
                       <span className="block font-semibold">{c.displayName}</span>
                       <span className="block text-sm text-ink/60">
@@ -475,7 +476,7 @@ function RedeemForm() {
               </li>
             </ul>
           </div>
-          <p className="text-xs text-ink/60">🌱 Your family tree tracks each child&apos;s gifts as they grow toward ownership.</p>
+          <p className="text-xs text-ink/60"><GGIcon name="sprout" /> Your family tree tracks each child&apos;s gifts as they grow toward ownership.</p>
 
           {showAddMember && (
             <AddChildModal onClose={() => setShowAddMember(false)} onDone={refreshFamily} />

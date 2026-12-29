@@ -82,3 +82,9 @@
 - Change: `PlaceOrderRequest` has an optional `Notional`; when set, `ViewTradeOrderService.PlaceAsync` sends `orderType:"Notional"`, `validity:"DAY"`, `expectedValue` (no `quantity`). `SellPlanner` computes it from ViewTrade's own holdings: sell-all = market value floored to the cent; partial = quantity × value per share (falls back to last price). Under 1 cent → `trading.sell_too_small`. No price available → 503 `trading.price_unavailable`, nothing sent, idempotency key not spent.
 - Tests: 187 pass in the offline harness (6 new). Not run against ViewTrade.
 - Unverified: whether ViewTrade accepts a dollar value equal to the whole position (sell-all may leave sub-cent dust or be rejected if its valuation moves); whether the original error was the quantity form. If a sell is still rejected, send the Brokerage log line `ViewTrade order reply → Rejected: …`.
+
+## Children's chores, PIN reset and icons
+- A child can mark their own chore done (or not done) and add a photo; a parent can send a done chore back. These are the only things a child login can change. Photos are shrunk in the browser, stripped of metadata on the server, stored in the database, and visible only to that child and the family's parents.
+- Chore history (approved chores, 10 to a page) for the child and for parents. Parents can set a new PIN for a child.
+- My Family is a main-menu page again. Emoji are replaced by GrowGift icons (`components/GGIcon.tsx`), and emails carry the logo mark.
+- Deployed databases need `infra/sql/family_chore_photos.sql`.

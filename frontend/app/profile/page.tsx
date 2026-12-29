@@ -1,5 +1,6 @@
 "use client";
 
+import { GGIcon } from "@/components/GGIcon";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,7 +10,6 @@ import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { useRequireAuth } from "@/lib/auth";
 import { PortfolioView } from "@/components/PortfolioView";
 import { AccountDetails } from "@/components/AccountDetails";
-import { FamilySection } from "@/components/FamilySection";
 import { activeTab, profileTabs } from "@/lib/profileTabs";
 import { SellDialog } from "@/components/SellDialog";
 import { sellUnavailableReason } from "@/lib/trading";
@@ -47,6 +47,11 @@ function Profile() {
   const session = useRequireAuth();
   const router = useRouter();
   const requestedTab = useSearchParams().get("tab");
+
+  // The family tree has its own page again; follow links made while it was a tab here.
+  useEffect(() => {
+    if (requestedTab === "family") router.replace("/family");
+  }, [requestedTab, router]);
 
   const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
   const [given, setGiven] = useState<BuyerOrderSummary[] | null>(null);
@@ -186,8 +191,6 @@ function Profile() {
 
       <div className="min-w-0 space-y-12">
         {(tab === "profile" || tab === "password") && <AccountDetails view={tab} />}
-
-        {tab === "family" && <FamilySection />}
 
         {tab === "subscription" && subscription && (
           <section className="space-y-3">
@@ -352,7 +355,7 @@ function Profile() {
                           </p>
                           <p className={`font-semibold ${tone}`}>{st.label}</p>
                           <p className="text-xs text-ink/50">
-                            {o.deliveryMethod === "Physical" ? `📦 ${box ?? "Physical gift box"}` : "📧 Delivered by email"} ·{" "}
+                            {o.deliveryMethod === "Physical" ? <><GGIcon name="box" /> {box ?? "Physical gift box"}</> : <><GGIcon name="mail" /> Delivered by email</>} ·{" "}
                             {new Date(o.createdAtUtc).toLocaleDateString()} · {orderRef(o.id)}
                           </p>
                           {st.next && <p className="text-xs text-ink/70">{st.next}</p>}

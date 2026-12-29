@@ -10,6 +10,9 @@
     <PackageReference Include="Twilio" Version="7.6.0" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Assets/logo-mark.png" LogicalName="logo-mark.png" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../BuildingBlocks/GrowGift.Contracts/GrowGift.Contracts.csproj" />
   </ItemGroup>
 </Project>

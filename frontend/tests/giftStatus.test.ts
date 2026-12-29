@@ -82,5 +82,5 @@ test("confirmation celebrates only when the server says the code is issued", () 
   assert.equal(confirmationFor(["CodeIssued", "Paid"], "paid").celebrate, false);
   assert.equal(confirmationFor(["CodeIssued"], "unpaid").celebrate, false);
   assert.equal(confirmationFor(["CodeIssued"], "unpaid").headline, "Payment not completed");
-  assert.equal(confirmationFor(["CodeIssued", "Shipped"], "paid").headline, "Your gifts are ready! 🎁");
+  assert.equal(confirmationFor(["CodeIssued", "Shipped"], "paid").headline, "Your gifts are ready!");
 });

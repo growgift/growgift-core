@@ -10,6 +10,7 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
     public DbSet<Partner> Partners => Set<Partner>();
     public DbSet<ChildWallet> Wallets => Set<ChildWallet>();
     public DbSet<ChoreTask> Tasks => Set<ChoreTask>();
+    public DbSet<ChorePhoto> Photos => Set<ChorePhoto>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -81,6 +82,15 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
             });
             e.HasIndex(x => new { x.ChildId, x.State });
             e.Ignore(x => x.DomainEvents);
+        });
+
+        b.Entity<ChorePhoto>(e =>
+        {
+            e.ToTable("chore_photos");
+            e.HasKey(x => x.TaskId);
+            e.Property(x => x.TaskId).ValueGeneratedNever();
+            // Removing a chore removes its photo.
+            e.HasOne<ChoreTask>().WithOne().HasForeignKey<ChorePhoto>(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<OutboxMessage>(e =>

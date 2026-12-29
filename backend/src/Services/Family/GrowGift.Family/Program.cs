@@ -70,8 +70,10 @@ builder.Services.AddAuthorizationBuilder()
     // profile before finishing broker onboarding — backwards from the
     // intended flow (build the tree, pick a recipient, then onboard).
     .AddPolicy("Parent", p => p.RequireAuthenticatedUser().RequireClaim("role", "parent"))
-    // Children authenticate but hold no mutating scope anywhere in the API surface.
-    .AddPolicy("ChildReadOnly", p => p.RequireAuthenticatedUser().RequireClaim("role", "child", "parent"));
+    // "ChildReadOnly" = looking only, for the child or a parent.
+    .AddPolicy("ChildReadOnly", p => p.RequireAuthenticatedUser().RequireClaim("role", "child", "parent"))
+    // The only things a child's login may change are their own chores: done / not done, and a photo.
+    .AddPolicy("Child", p => p.RequireAuthenticatedUser().RequireClaim("role", "child"));
 
 builder.Services.AddHealthChecks().AddDbContextCheck<FamilyDbContext>();
 
@@ -98,6 +100,15 @@ if (app.Environment.IsDevelopment())
     {
         // Tables already exist — nothing to do.
     }
+    // CreateTables adds nothing once any table exists (see infra/sql/family_chore_photos.sql).
+    bootstrapDb.Database.ExecuteSqlRaw("""
+        CREATE TABLE IF NOT EXISTS family.chore_photos (
+            "TaskId" uuid NOT NULL PRIMARY KEY REFERENCES family.chore_tasks ("Id") ON DELETE CASCADE,
+            "Data" bytea NOT NULL,
+            "UploadedAtUtc" timestamp with time zone NOT NULL
+        );
+        ALTER TABLE family.chore_tasks ADD COLUMN IF NOT EXISTS "SentBackAtUtc" timestamp with time zone;
+        """);
 }
 app.UseAuthentication();
 app.UseAuthorization();
@@ -115,4 +126,5 @@ app.Use(async (ctx, next) =>
 });
 app.MapHealthChecks("/healthz");
 GrowGift.Family.Api.FamilyEndpoints.Map(app);
+GrowGift.Family.Api.ChoreEndpoints.Map(app);
 app.Run();

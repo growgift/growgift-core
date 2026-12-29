@@ -110,7 +110,7 @@ export function confirmationFor(statuses: (string | null)[], paymentCheck: "chec
   const known = statuses.filter((s): s is string => s !== null);
   const ready = (s: string) => ["CodeIssued", "Shipped", "Redeemed"].includes(s);
   if (statuses.length > 0 && known.length === statuses.length && known.every(ready))
-    return { headline: statuses.length > 1 ? "Your gifts are ready! 🎁" : "Your gift is ready! 🎁", tone: "good", celebrate: true };
+    return { headline: statuses.length > 1 ? "Your gifts are ready!" : "Your gift is ready!", tone: "good", celebrate: true };
   if (known.some((s) => s === "AwaitingPayment" || s === "Draft") || known.length < statuses.length)
     return { headline: "Confirming your payment…", tone: "info", celebrate: false };
   return { headline: "Payment confirmed — preparing your gift…", tone: "info", celebrate: false };

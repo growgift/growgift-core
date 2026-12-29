@@ -17,6 +17,7 @@
 // as the redemption code, so a normal Kafka consumer (matching
 // GrowGift.Brokerage.Infrastructure.Consumers' pattern) is the right shape
 // for them whenever they're built.
+using GrowGift.Notifications;
 using SendGrid;
 using SendGrid.Helpers.Mail;
 
@@ -57,8 +58,8 @@ var app = builder.Build();
 const string GrowGiftWordmarkHtml =
     """
     <div style="text-align:center; margin-bottom:20px;">
-      <span style="font-size:32px;">🌱</span>
-      <p style="font-size:20px; font-weight:700; color:#2f6f4f; margin:4px 0 0; letter-spacing:1px;">GrowGift</p>
+      <img src="cid:gg-mark" alt="" width="56" style="display:inline-block;" />
+      <p style="font-size:20px; font-weight:700; color:#2C221E; margin:4px 0 0; letter-spacing:1px;">GrowGift</p>
     </div>
     """;
 
@@ -113,7 +114,7 @@ app.MapPost("/internal/v1/notifications/gift-order-receipt", async (
         $"""
          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
            {GrowGiftWordmarkHtml}
-           <h1 style="font-size: 28px;">Your gift is on its way! 🎁</h1>
+           <h1 style="font-size: 28px;">Your gift is on its way!</h1>
            <p><strong>{body.Symbol}</strong> — ${body.Amount:0.00} {body.Currency}{deliveryLine}<br/>
               For: {body.RecipientName}<br/>
               Total charged: ${totalAmount:0.00} {body.Currency}</p>
@@ -134,7 +135,7 @@ app.MapPost("/internal/v1/notifications/gift-order-receipt", async (
         plainTextContent: plainText,
         htmlContent: htmlContent);
 
-    var response = await sendGrid.SendEmailAsync(message, ct);
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
     if ((int)response.StatusCode >= 400)
     {
         var responseBody = await response.Body.ReadAsStringAsync(ct);
@@ -166,7 +167,7 @@ app.MapPost("/internal/v1/notifications/gift-arrived", async (
     var messageBlock = string.IsNullOrWhiteSpace(body.GreetingMessage) ? "" : $"\n\"{body.GreetingMessage}\"\n";
     var plainText =
         $"""
-         You've received a gift! 🎁
+         You've received a gift!
 
          {body.Symbol} — ${body.Amount:0.00} {body.Currency}
          {messageBlock}
@@ -185,7 +186,7 @@ app.MapPost("/internal/v1/notifications/gift-arrived", async (
         $"""
          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
            {GrowGiftWordmarkHtml}
-           <h1 style="font-size: 28px;">You've received a gift! 🎁</h1>
+           <h1 style="font-size: 28px;">You've received a gift!</h1>
            <p><strong>{body.Symbol}</strong> — ${body.Amount:0.00} {body.Currency}</p>
            {messageHtml}
            <div style="background:#f4f4f4; border-radius:12px; padding:20px; text-align:center; margin:24px 0;">
@@ -204,7 +205,7 @@ app.MapPost("/internal/v1/notifications/gift-arrived", async (
         plainTextContent: plainText,
         htmlContent: htmlContent);
 
-    var response = await sendGrid.SendEmailAsync(message, ct);
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
     if ((int)response.StatusCode >= 400)
     {
         var responseBody = await response.Body.ReadAsStringAsync(ct);
@@ -256,7 +257,7 @@ app.MapPost("/internal/v1/notifications/verify-email", async (
         plainTextContent: plainText,
         htmlContent: htmlContent);
 
-    var response = await sendGrid.SendEmailAsync(message, ct);
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
     if ((int)response.StatusCode >= 400)
     {
         var responseBody = await response.Body.ReadAsStringAsync(ct);
@@ -313,7 +314,7 @@ app.MapPost("/internal/v1/notifications/password-reset", async (
         plainTextContent: plainText,
         htmlContent: htmlContent);
 
-    var response = await sendGrid.SendEmailAsync(message, ct);
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
     if ((int)response.StatusCode >= 400)
     {
         logger.LogError("SendGrid rejected a password reset email: {Status}", response.StatusCode);
@@ -343,7 +344,7 @@ app.MapPost("/internal/v1/notifications/gift-claimed", async (
             </div>
             """);
 
-    var response = await sendGrid.SendEmailAsync(message, ct);
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
     if ((int)response.StatusCode >= 400)
     {
         logger.LogError("SendGrid rejected a claim email: {Status}", response.StatusCode);
@@ -398,7 +399,7 @@ app.MapPost("/internal/v1/notifications/shipment-update", async (
             </div>
             """);
 
-    var response = await sendGrid.SendEmailAsync(message, ct);
+    var response = await sendGrid.SendEmailAsync(message.WithLogo(), ct);
     if ((int)response.StatusCode >= 400)
     {
         // Status only — the provider body can echo the recipient address.

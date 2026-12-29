@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { GGIcon } from "@/components/GGIcon";
+import { collectionIcon } from "@/lib/collectionIcons";
 import { collections } from "@/lib/collections";
 
 export default function Collections() {
@@ -19,7 +21,7 @@ export default function Collections() {
             href={`/gift/new?collection=${c.slug}`}
             className="group rounded-2xl border-[1.5px] border-ink bg-white p-6 shadow-card hover:-translate-y-1 hover:shadow-lift transition-all"
           >
-            <span className="text-4xl">{c.emoji}</span>
+            <GGIcon name={collectionIcon(c.slug)} badge className="h-14 w-14" />
             <h2 className="font-display text-2xl mt-4 mb-1 group-hover:text-bronze">
               {c.name}
             </h2>

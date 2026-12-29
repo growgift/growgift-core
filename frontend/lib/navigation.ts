@@ -3,7 +3,7 @@
 // desktop and mobile menus — one place for labels, no duplicated strings.
 //
 // The top bar has four entries (website review, comment 1):
-//   Gift a share · Redeem a gift · About ▾ · Login ▾ (My account ▾ when signed in)
+//   Gift a share · Redeem a gift · My Family (signed in) · About ▾ · Login ▾ (My account ▾ when signed in)
 
 export type NavLink = { href: string; label: string };
 export type NavMenu = { label: string; items: NavLink[] };
@@ -13,6 +13,7 @@ export const CHILD_LOGIN_LABEL = "Child login";
 export const ACCOUNT_MENU_LABEL = "My account"; // shown as the person's initials once signed in
 export const GIVE_LABEL = "Gift a share";
 export const REDEEM_LABEL = "Redeem a gift";
+export const FAMILY_LABEL = "My Family";
 
 // A child's login may only ever see their own portfolio area. Anything else
 // is redirected to /kid client-side; the backend independently rejects the
@@ -59,7 +60,7 @@ export function navFor(role: string | null): NavModel {
   if (role) {
     return {
       giveCta,
-      links,
+      links: [...links, { href: "/family", label: FAMILY_LABEL }],
       menus: [
         ABOUT_MENU,
         {

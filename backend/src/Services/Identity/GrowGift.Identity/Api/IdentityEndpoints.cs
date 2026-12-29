@@ -451,6 +451,18 @@ public static class IdentityEndpoints
             return Results.NoContent();
         });
 
+        // Called by Family when a parent sets a new PIN. Only ever changes a child login.
+        v1.MapPut("/internal/v1/child-accounts/{userId:guid}/pin", async (Guid userId, [FromBody] CreateChildAccountRequest body,
+            IdentityDbContext db, CancellationToken ct) =>
+        {
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null) return Results.NotFound();
+            if (user.Role != UserRole.Child) return Results.Conflict();
+            user.ChangePassword(PasswordHasher.Hash(body.Pin), DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
         // Called by Family when a parent adds a partner by email — finds
         // the existing account and promotes it to role=parent so it passes
         // the existing "Parent" policy on its next login. Doesn't create an
