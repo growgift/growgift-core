@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useCallback, useEffect, useState } from "react";
 import { api, type ChoreHistoryPage } from "@/lib/api";
 import { ViewPhotoButton } from "@/components/ChorePhoto";
@@ -25,7 +26,7 @@ export function ChoreHistory({ childId, refreshKey }: { childId?: string; refres
 
   useEffect(load, [load, refreshKey]);
 
-  if (failed) return <p className="text-sm text-red-700">Couldn&apos;t load the chore history.</p>;
+  if (failed) return <ErrorNote>Couldn&apos;t load the chore history.</ErrorNote>;
   if (!data || data.total === 0) return null;
   const pages = Math.ceil(data.total / data.pageSize);
   const pageButton = "rounded-full border-[1.5px] border-ink px-4 py-1.5 text-sm font-bold disabled:opacity-30 hover:bg-sand-soft";

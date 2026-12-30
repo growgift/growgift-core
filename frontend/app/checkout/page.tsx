@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, type ShippingAddress } from "@/lib/api";
@@ -299,9 +300,9 @@ export default function CheckoutPage() {
           )}
 
           {error && (
-            <p role="alert" className="text-sm text-red-700">
+            <ErrorNote>
               {error}
-            </p>
+            </ErrorNote>
           )}
           {priceBox}
           <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -58,9 +59,9 @@ export default function ForgotPasswordPage() {
           </p>
         )}
         {result === "error" && (
-          <p role="alert" className="text-sm text-red-700">
+          <ErrorNote>
             Something went wrong. Please try again.
-          </p>
+          </ErrorNote>
         )}
 
         <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { BrandIcon } from "@/components/BrandIcon";
 import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -131,7 +132,7 @@ function Signup() {
   }
 
   // ---------- Single-page form ----------
-  const fieldErr = (k: keyof typeof errors) => (touched && errors[k] ? <p className="text-xs text-red-700 mt-1">{errors[k]}</p> : null);
+  const fieldErr = (k: keyof typeof errors) => (touched && errors[k] ? <ErrorNote small>{errors[k]}</ErrorNote> : null);
   const inputCls = "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-2.5 focus:border-brand outline-none";
 
   return (
@@ -218,13 +219,13 @@ function Signup() {
           />
           {/* Said as soon as they differ, not only after pressing Create account. */}
           {(touched || confirmPassword.length >= password.length) && confirmPassword && errors.confirmPassword ? (
-            <p className="text-xs text-red-700 mt-1">{errors.confirmPassword}</p>
+            <ErrorNote small>{errors.confirmPassword}</ErrorNote>
           ) : (
             !confirmPassword && fieldErr("confirmPassword")
           )}
         </label>
 
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
 
         <button
           type="submit"

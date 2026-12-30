@@ -131,7 +131,11 @@ public static class IdentityEndpoints
             var user = await db.Users.FirstOrDefaultAsync(u => u.Email == body.Email.ToLowerInvariant(), ct);
             var now = DateTimeOffset.UtcNow;
 
-            // Constant-shape response for unknown email vs wrong password.
+            // An email with no account is told so. A child's login code (no "@") isn't: saying which codes exist would
+            // leave only a short PIN to guess. The Gateway rate limit slows anyone trying a list of emails.
+            if (user is null && body.Email.Contains('@'))
+                return Results.NotFound(new { error = new { code = "auth.no_account", message = "There's no GrowGift account for that email." } });
+
             if (user is null || user.IsLockedOut(now) || !PasswordHasher.Verify(body.Password, user.PasswordHash))
             {
                 if (user is not null && !user.IsLockedOut(now))

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { clearDraft } from "@/lib/giftDraft";
 import { clearAttempt } from "@/lib/orderAttempt";
@@ -166,10 +167,10 @@ function Confirmation() {
 
       {stillPending.length > 0 && paymentCheck === "unpaid" && (
         <div className="space-y-3">
-          <p className="text-red-700 max-w-md mx-auto font-semibold">
+          <ErrorNote>
             Stripe has no completed payment for this checkout, so no gift has been created or sent and you
             haven&apos;t been charged.
-          </p>
+          </ErrorNote>
           <Link
             href="/checkout"
             className="inline-block rounded-full bg-ink text-canvas px-6 py-2.5 font-semibold hover:bg-brand-deep transition"

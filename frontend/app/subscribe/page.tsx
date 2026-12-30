@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -45,7 +46,7 @@ function Subscribe() {
       )}
 
       {error ? (
-        <p className="text-sm text-red-700">We couldn&apos;t load your subscription just now. Please refresh to try again.</p>
+        <ErrorNote>We couldn&apos;t load your subscription just now. Please refresh to try again.</ErrorNote>
       ) : !view ? (
         <p className="text-sm text-ink/50">Loading…</p>
       ) : (

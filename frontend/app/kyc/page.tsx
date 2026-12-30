@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { GGIcon } from "@/components/GGIcon";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -107,7 +108,7 @@ function Kyc() {
             {busy ? "Verifying…" : <><GGIcon name="tools" /> Simulate verification (dev only)</>}
           </button>
         )}
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <p>
           <a href={then} className="text-sm font-semibold text-bronze hover:underline">
             Back
@@ -165,7 +166,7 @@ function Kyc() {
           {busy ? "Verifying…" : <><GGIcon name="tools" /> Simulate verification (dev only)</>}
         </button>
       )}
-      {error && <p className="text-sm text-center text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
 
       <p className="text-center text-xs text-ink/60">
         <GGIcon name="lock" /> Encrypted &amp; secured. Verified in partnership with accredited financial institutions.

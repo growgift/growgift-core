@@ -4,6 +4,7 @@
 // picker, so adding a child looks and behaves identically in both places —
 // including the one-time login-code screen shown right after creation.
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
@@ -158,14 +159,14 @@ export function AddChildModal({ onClose, onDone }: { onClose: () => void; onDone
         <span className="text-xs text-ink/50">They&apos;ll use this with a login code (shown next) to sign in — read-only, no email needed.</span>
       </label>
       {adult && (
-        <p className="text-sm text-red-700">
+        <ErrorNote>
           Anyone 18 or over needs their own account.{" "}
           <Link href="/signup" className="font-semibold underline">
             Create an account
           </Link>
-        </p>
+        </ErrorNote>
       )}
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       <button
         onClick={submit}
         disabled={!firstName.trim() || !familyName.trim() || !dob || adult || pin.length < 4 || busy}

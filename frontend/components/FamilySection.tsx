@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
@@ -101,7 +102,7 @@ export function FamilySection() {
           you already have: add children (each gets their own read-only login and savings jars), link a partner,
           and redeem gifts directly into whoever they&apos;re for.
         </p>
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <button
           onClick={becomeParent}
           disabled={becomingParent}
@@ -142,7 +143,7 @@ export function FamilySection() {
           onRemovePartner={(p) => setRemoving({ kind: "partner", ...p })}
         />
         <div className="min-w-0 space-y-8">
-          {error && <p className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">{error}</p>}
+          {error && <ErrorNote>{error}</ErrorNote>}
 
           {children === null && <p className="text-ink/50">Loading your family…</p>}
 
@@ -373,7 +374,7 @@ function RemoveModal({
           ? "This deletes their profile, login code and chores. It can't be undone."
           : "They'll no longer be part of your family tree. Their own GrowGift account isn't affected."}
       </p>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       <button
         onClick={remove}
         disabled={busy}
@@ -424,7 +425,7 @@ function AddPartnerModal({ onClose, onDone }: { onClose: () => void; onDone: () 
           that first.
         </span>
       </label>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       <button
         onClick={submit}
         disabled={!email || busy}
@@ -518,7 +519,7 @@ function AddTaskModal({
           <option value="Monthly">Monthly</option>
         </select>
       </label>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       <button
         onClick={submit}
         disabled={!title || !Number(reward) || busy}

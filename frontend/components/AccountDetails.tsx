@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, type Me, type PersonalDetails, type ShippingAddress } from "@/lib/api";
@@ -105,7 +106,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
       <h2 className="font-display text-2xl font-semibold">{view === "password" ? "Reset password" : "Your details"}</h2>
       {note && <p role="status" className="rounded-xl bg-sand-soft px-4 py-3 text-sm">{note}</p>}
       {!me ? (
-        <p className={failed ? "text-sm text-red-700" : "text-sm text-ink/50"}>{failed ? "Couldn't load your details." : "Loading…"}</p>
+        failed ? <ErrorNote>Couldn't load your details.</ErrorNote> : <p className="text-sm text-ink/50">Loading…</p>
       ) : view === "profile" ? (
         <>
           <div className="ticket p-6 space-y-3">
@@ -141,7 +142,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
                     </label>
                   ))}
                 </div>
-                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                {error && <ErrorNote>{error}</ErrorNote>}
                 {buttons("Save details")}
               </form>
             ) : (
@@ -172,7 +173,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
                 }}
               >
                 <AddressFields value={address} onChange={setAddress} />
-                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                {error && <ErrorNote>{error}</ErrorNote>}
                 {buttons("Save address", !isAddressComplete(address))}
               </form>
             ) : (
@@ -208,7 +209,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
               <input type="password" autoComplete={autoComplete} value={value} onChange={(e) => set(e.target.value)} className={inputCls} />
             </label>
           ))}
-          {(error ?? passwordProblem) && <p role="alert" className="text-sm text-red-700">{error ?? passwordProblem}</p>}
+          {(error ?? passwordProblem) && <ErrorNote>{error ?? passwordProblem}</ErrorNote>}
           <button type="submit" disabled={busy || !current || !isValidPassword(next) || confirm !== next} className={saveCls}>
             {busy ? "Saving…" : "Change password"}
           </button>

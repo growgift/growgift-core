@@ -115,7 +115,7 @@ export default function TradePage() {
       )}
 
       {holdingsFailed && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-700 bg-white p-4 text-sm">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 error-in rounded-2xl border-[1.5px] border-red-700/60 border-l-[6px] border-l-red-700 bg-red-50 p-4 text-sm font-bold text-red-800">
           <p>We couldn&apos;t load your holdings, so what you own isn&apos;t shown below.</p>
           <button type="button" onClick={loadHoldings} className={sellButton}>Try again</button>
         </div>

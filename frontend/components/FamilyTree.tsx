@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type FamilyPerson } from "@/lib/api";
 import { toUploadJpeg } from "@/lib/photo";
@@ -130,7 +131,7 @@ export function FamilyTree({
           ))}
         </ul>
       )}
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
     </aside>
   );
 }

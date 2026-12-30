@@ -119,3 +119,7 @@
 - Add a child: first name, family name, optional nickname. The parent is emailed the login code (not the PIN).
 - Redeem family tree line and identity-check wording fixed.
 - Deployed databases need `infra/sql/family_child_names.sql`.
+
+## Sign-in message and error styling
+- Signing in with an email that has no account says so (child login codes still get the generic message).
+- Errors use one GrowGift-styled note (`components/ErrorNote.tsx`) in red, with the logo mark and a short shake.

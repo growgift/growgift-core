@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { GGIcon } from "@/components/GGIcon";
@@ -42,7 +43,7 @@ function PhotoModal({ taskId, title, onClose }: { taskId: string; title: string;
   return (
     <Modal title={title} onClose={onClose}>
       {failed ? (
-        <p role="alert" className="text-sm text-red-700">Couldn&apos;t load that photo.</p>
+        <ErrorNote>Couldn&apos;t load that photo.</ErrorNote>
       ) : url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt={`Photo for ${title}`} className="max-h-[70vh] w-full rounded-xl object-contain" />

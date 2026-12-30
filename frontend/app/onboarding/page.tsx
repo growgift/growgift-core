@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { GGIcon } from "@/components/GGIcon";
 import { BrandIcon } from "@/components/BrandIcon";
 import { verificationMessage } from "@/lib/verification";
@@ -503,7 +504,7 @@ function Onboarding() {
 
       {error && (
         <div className="space-y-3">
-          <p className="text-sm text-red-700">{error}</p>
+          <ErrorNote>{error}</ErrorNote>
           {error === emailTakenMessage && (
             <button
               onClick={signOutForDifferentEmail}

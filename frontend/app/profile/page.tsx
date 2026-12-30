@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { GGIcon } from "@/components/GGIcon";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -235,7 +236,7 @@ function Profile() {
               )}
               {syncNote && <p className="text-sm text-ink/70">{syncNote}</p>}
               {portfolioError ? (
-                <p className="text-sm text-red-700">{portfolioError}</p>
+                <ErrorNote>{portfolioError}</ErrorNote>
               ) : portfolio === null ? (
                 <p className="text-sm text-ink/50">Loading…</p>
               ) : linkNote ? (
@@ -273,7 +274,7 @@ function Profile() {
               <section className="space-y-3">
                 <h2 className="font-display text-2xl font-semibold">Open orders</h2>
                 {openOrdersError ? (
-                  <p className="text-sm text-red-700">{openOrdersError}</p>
+                  <ErrorNote>{openOrdersError}</ErrorNote>
                 ) : (
                   <>
                     <p className="text-sm text-ink/70">{OPEN_ORDERS_EXPLAINER}</p>
@@ -332,7 +333,7 @@ function Profile() {
                     );
                   })}
                 </div>
-                {retryMsg && <p className="text-sm text-red-700">{retryMsg}</p>}
+                {retryMsg && <ErrorNote>{retryMsg}</ErrorNote>}
               </section>
             )}
           </>
@@ -343,7 +344,7 @@ function Profile() {
             <section className="space-y-4">
               <h2 className="font-display text-2xl font-semibold">Gifts you&apos;ve given</h2>
               {givenError ? (
-                <p className="text-sm text-red-700">{givenError}</p>
+                <ErrorNote>{givenError}</ErrorNote>
               ) : given === null ? (
                 <p className="text-sm text-ink/50">Loading…</p>
               ) : given.length === 0 ? (
@@ -384,7 +385,7 @@ function Profile() {
                               {paying === o.id ? "Taking you to secure payment…" : "Complete payment"}
                             </button>
                           )}
-                          {payError?.id === o.id && <p role="alert" className="text-xs text-red-700">{payError.message}</p>}
+                          {payError?.id === o.id && <ErrorNote small>{payError.message}</ErrorNote>}
                           {ship && (
                             <p className="text-xs text-ink/70">
                               Delivery: {ship.status}
@@ -434,7 +435,7 @@ function Profile() {
             <section className="space-y-4">
               <h2 className="font-display text-2xl font-semibold">Gifts you&apos;ve received</h2>
               {receivedError ? (
-                <p className="text-sm text-red-700">{receivedError}</p>
+                <ErrorNote>{receivedError}</ErrorNote>
               ) : received === null ? (
                 <p className="text-sm text-ink/50">Loading…</p>
               ) : received.length === 0 ? (

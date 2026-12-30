@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { GGIcon } from "@/components/GGIcon";
 import { BrandIcon } from "@/components/BrandIcon";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -360,7 +361,7 @@ function RedeemForm() {
               Mixed up O and 0, or I and 1? Don&apos;t worry — we treat them the same.
             </p>
             {resumeNotice && <p className="text-sm text-center text-ink/70">{resumeNotice}</p>}
-            {error && <p className="text-sm text-center text-red-700">{error}</p>}
+            {error && <ErrorNote>{error}</ErrorNote>}
             <button
               onClick={previewCode}
               disabled={!complete || busy}
@@ -412,7 +413,7 @@ function RedeemForm() {
                 )}
               </div>
 
-              {error && <p className="text-sm text-red-700">{error}</p>}
+              {error && <ErrorNote>{error}</ErrorNote>}
               <button
                 onClick={goToClaim}
                 disabled={busy}
@@ -505,7 +506,7 @@ function RedeemForm() {
               )}
             </div>
           )}
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <ErrorNote>{error}</ErrorNote>}
         </div>
       )}
 

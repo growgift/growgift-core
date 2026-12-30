@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { GGIcon } from "@/components/GGIcon";
 import { collectionIcon } from "@/lib/collectionIcons";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -239,7 +240,7 @@ function GiftBuilder() {
             />
           </div>
           {!amountValid && customAmount && (
-            <p className="text-sm text-red-700">Amount must be between ${MIN_AMOUNT} and ${MAX_AMOUNT.toLocaleString("en-AU")}.</p>
+            <ErrorNote>Amount must be between ${MIN_AMOUNT} and ${MAX_AMOUNT.toLocaleString("en-AU")}.</ErrorNote>
           )}
 
           {/* One row only */}

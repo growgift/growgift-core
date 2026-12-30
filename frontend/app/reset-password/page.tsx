@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -72,7 +73,7 @@ function ResetPassword() {
             <span className="text-sm font-bold">Confirm new password</span>
             <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputCls} />
           </label>
-          {(error ?? problem) && <p role="alert" className="text-sm text-red-700">{error ?? problem}</p>}
+          {(error ?? problem) && <ErrorNote>{error ?? problem}</ErrorNote>}
           <button
             type="submit"
             disabled={busy || !isValidPassword(password) || confirm !== password}

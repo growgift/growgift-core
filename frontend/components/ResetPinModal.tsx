@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { Modal } from "@/components/FamilyModals";
@@ -58,7 +59,7 @@ export function ResetPinModal({ child, onClose }: { child: { id: string; name: s
             </label>
           ))}
           {(error ?? (confirm.length >= pin.length && confirm && confirm !== pin ? "The PINs don't match." : null)) && (
-            <p role="alert" className="text-sm text-red-700">{error ?? "The PINs don't match."}</p>
+            <ErrorNote>{error ?? "The PINs don't match."}</ErrorNote>
           )}
           <button
             type="submit"

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { AMOUNT_PRESETS, MAX_AMOUNT, MIN_AMOUNT } from "@/lib/giftPricing";
@@ -121,7 +122,7 @@ export function BuyDialog({
             {result.usdAmount ? <p className="text-sm">Sent to ViewTrade as {formatMoney(result.usdAmount)}.</p> : null}
             {result.orderRef ? <p className="text-sm">Order reference: <span className="font-mono font-semibold">{result.orderRef}</span></p> : null}
             {result.state === "unconfirmed" && (
-              <p className="text-sm font-semibold text-red-700">Don&apos;t invest again until you&apos;ve checked your open orders — this one may already have been placed.</p>
+              <ErrorNote>Don&apos;t invest again until you&apos;ve checked your open orders — this one may already have been placed.</ErrorNote>
             )}
             <button type="button" onClick={close} className="w-full rounded-full bg-ink py-3 text-sm font-bold text-white">Done</button>
           </div>
@@ -178,7 +179,7 @@ export function BuyDialog({
               </div>
             )}
 
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <ErrorNote>{error}</ErrorNote>}
 
             {step === "choose" ? (
               <button type="button" onClick={review} className="w-full rounded-full bg-ink py-3 text-sm font-bold text-white">Review order</button>

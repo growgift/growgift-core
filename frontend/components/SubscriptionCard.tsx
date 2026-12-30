@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { checkoutErrorMessage, describeSubscription, planSummary, subscribeLabel, trialDaysLeft, type SubscriptionView } from "@/lib/billing";
@@ -8,7 +9,7 @@ const TONE: Record<string, string> = {
   good: "border-brand/50 bg-brand/10",
   info: "border-ink/20 bg-white",
   warn: "border-sand-deep bg-sand/40",
-  bad: "border-red-300 bg-red-50",
+  bad: "border-red-700 bg-red-50",
 };
 
 /**
@@ -64,7 +65,7 @@ export function SubscriptionCard({ view }: { view: SubscriptionView }) {
         </button>
       )}
       {d.action !== "none" && !view.available && <p className="text-xs text-ink/60">Subscriptions aren&apos;t available just yet.</p>}
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
     </div>
   );
 }

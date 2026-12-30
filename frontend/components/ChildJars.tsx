@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { useEffect, useState } from "react";
 import { api, ApiError, type JarKind, type JarOptions } from "@/lib/api";
 import { INVESTMENT_STATE, investBlocker, JARS, jarTotal } from "@/lib/jars";
@@ -128,7 +129,7 @@ function ChooseModal({ child, onClose, onDone }: ModalProps) {
             );
           })}
         <p className="text-xs text-ink/50">These are choices we list, not a recommendation. Values can go down as well as up.</p>
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <button
           onClick={save}
           disabled={busy || !options}
@@ -201,7 +202,7 @@ function BuyModal({ child, onClose, onDone }: ModalProps) {
             placed order can&apos;t be undone here.
           </p>
         )}
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <button
           onClick={results ? onClose : buy}
           disabled={busy}

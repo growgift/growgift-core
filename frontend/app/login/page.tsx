@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorNote } from "@/components/ErrorNote";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -69,8 +70,10 @@ function Login() {
       router.push(destinationAfterLogin());
     } catch (e) {
       setError(
-        e instanceof ApiError && e.status === 401
-          ? "Email or password didn't match."
+        e instanceof ApiError && e.code === "auth.no_account"
+          ? "There's no GrowGift account for that email."
+          : e instanceof ApiError && e.status === 401
+          ? "That password didn't match. Try again, or reset it."
           : "Something went wrong. Please try again.",
       );
     } finally {
@@ -117,7 +120,17 @@ function Login() {
           </Link>
         </div>
 
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <ErrorNote>
+            {error}
+            {error.startsWith("There's no") && (
+              <>
+                {" "}
+                <Link href={buildSignupUrl({ then })} className="font-bold text-bronze underline">
+                  Create one
+                </Link>
+              </>
+            )}
+          </ErrorNote>}
 
         <button
           type="submit"
