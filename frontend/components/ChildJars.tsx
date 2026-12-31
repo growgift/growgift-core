@@ -9,13 +9,14 @@ import { Modal } from "@/components/FamilyModals";
 type Child = Awaited<ReturnType<typeof api.listChildren>>[number];
 
 /** A child's three jars on the parent's page: balances, what each buys, and turning the money into real shares. */
-export function ChildJars({ child, onChanged }: { child: Child; onChanged: () => Promise<void> }) {
+export function ChildJars({ child, onChanged, hideBalances = false }: { child: Child; onChanged: () => Promise<void>; hideBalances?: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const [buying, setBuying] = useState(false);
   const blocker = investBlocker(child.jars, child.jarChoices);
 
   return (
     <div className="border-b-[1.5px] border-ink/10">
+      {!hideBalances && (
       <div className="grid grid-cols-3 divide-x divide-ink/10">
         {JARS.map((j) => {
           const pick = child.jarChoices.find((c) => c.jar === j.kind);
@@ -28,6 +29,7 @@ export function ChildJars({ child, onChanged }: { child: Child; onChanged: () =>
           );
         })}
       </div>
+      )}
       <div className="px-6 py-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <button

@@ -206,6 +206,28 @@ public static class IdentityEndpoints
             return Results.Ok();
         });
 
+        // Closing an account is a request that support acts on; nothing is changed or deleted here.
+        v1.MapGet("/me/closure-request", async (ClaimsPrincipal principal, IdentityDbContext db, CancellationToken ct) =>
+        {
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var request = await db.ClosureRequests.AsNoTracking().FirstOrDefaultAsync(r => r.UserId == userId, ct);
+            return Results.Ok(new { requestedAtUtc = request?.RequestedAtUtc });
+        }).RequireAuthorization();
+
+        v1.MapPost("/me/closure-request", async ([FromBody] ClosureBody body, ClaimsPrincipal principal,
+            IdentityDbContext db, ILogger<Program> logger, CancellationToken ct) =>
+        {
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (principal.IsInRole("child") || principal.FindFirstValue("role") == "child") return Results.Forbid();
+            if (!await db.ClosureRequests.AnyAsync(r => r.UserId == userId, ct))
+            {
+                db.ClosureRequests.Add(ClosureRequest.From(userId, body.Reason));
+                await db.SaveChangesAsync(ct);
+                logger.LogWarning("Account closure requested by user {UserId}. See identity.closure_requests.", userId);
+            }
+            return Results.NoContent();
+        }).RequireAuthorization();
+
         v1.MapGet("/me", async (ClaimsPrincipal principal, IdentityDbContext db, CancellationToken ct) =>
         {
             var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -557,3 +579,5 @@ public static class TotpVault
     public static string Decrypt(string ciphertext) => ciphertext; // TODO: KMS envelope decryption
     public static string Encrypt(string plaintext) => plaintext;   // TODO: KMS envelope encryption
 }
+
+public sealed record ClosureBody(string? Reason);

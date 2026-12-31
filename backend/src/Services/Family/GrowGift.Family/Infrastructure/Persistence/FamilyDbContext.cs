@@ -14,6 +14,9 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
     public DbSet<ProfilePhoto> ProfilePhotos => Set<ProfilePhoto>();
     public DbSet<JarChoice> JarChoices => Set<JarChoice>();
     public DbSet<JarInvestment> JarInvestments => Set<JarInvestment>();
+    public DbSet<JarGoal> JarGoals => Set<JarGoal>();
+    public DbSet<JarGoalPhoto> JarGoalPhotos => Set<JarGoalPhoto>();
+    public DbSet<LessonProgress> Lessons => Set<LessonProgress>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -102,6 +105,33 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
             e.Property(x => x.AmountAud).HasPrecision(18, 4);
             e.HasIndex(x => x.BatchId);
             e.HasIndex(x => x.ChildId);
+        });
+
+        b.Entity<JarGoal>(e =>
+        {
+            e.ToTable("jar_goals");
+            e.HasKey(x => new { x.ChildId, x.Jar });
+            e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.TargetAud).HasPrecision(18, 2);
+            e.Property(x => x.WeeklyAud).HasPrecision(18, 2);
+            e.HasOne<Child>().WithMany().HasForeignKey(x => x.ChildId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<JarGoalPhoto>(e =>
+        {
+            e.ToTable("jar_goal_photos");
+            e.HasKey(x => new { x.ChildId, x.Jar });
+            e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
+            e.HasOne<Child>().WithMany().HasForeignKey(x => x.ChildId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<LessonProgress>(e =>
+        {
+            e.ToTable("lesson_progress");
+            e.HasKey(x => new { x.ChildId, x.LessonId });
+            e.Property(x => x.LessonId).HasMaxLength(40);
+            e.HasOne<Child>().WithMany().HasForeignKey(x => x.ChildId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<ChoreTask>(e =>

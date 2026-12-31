@@ -72,7 +72,7 @@ public static class FamilyEndpoints
         {
             var response = await httpFactory.CreateClient("gifting").GetAsync($"/api/v1/internal/v1/gifts/for-child/{childId}", ct);
             if (!response.IsSuccessStatusCode) return null;
-            var gifts = await response.Content.ReadFromJsonAsync<List<ChildGiftResponse>>(ct);
+            var gifts = await response.Content.ReadFromJsonAsync<List<Ownership.Gift>>(ct);
             return gifts is null ? null : gifts.Count > 0;
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
@@ -353,6 +353,12 @@ public static class FamilyEndpoints
             var choices = await db.JarChoices.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
             var investments = await db.JarInvestments.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
 
+            var goals = await db.JarGoals.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
+            var lessons = await db.Lessons.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
+            var owned = new Dictionary<Guid, (List<Ownership.Item> Items, List<Ownership.Gift> Gifts, bool Complete)>();
+            foreach (var id in childIds)
+                owned[id] = await Ownership.ForChildAsync(id, investments.Where(x => x.ChildId == id), httpFactory, ct);
+
             var shares = new Dictionary<Guid, bool?>();
             var accounts = new Dictionary<Guid, bool?>();
             foreach (var id in childIds)
@@ -374,6 +380,10 @@ public static class FamilyEndpoints
                     jars = JarEndpoints.Jars(wallet),
                     jarChoices = JarEndpoints.Choices(choices.Where(x => x.ChildId == c.Id)),
                     investments = JarEndpoints.History(investments.Where(x => x.ChildId == c.Id)),
+                    goals = GoalEndpoints.Goals(goals.Where(x => x.ChildId == c.Id)),
+                    lessonsDone = lessons.Where(x => x.ChildId == c.Id).Select(x => x.LessonId),
+                    owned = owned[c.Id].Items,
+                    ownedComplete = owned[c.Id].Complete,
                     pendingTasks = tasks.Where(t => t.ChildId == c.Id).Select(t => new
                     {
                         id = t.Id,
@@ -430,18 +440,9 @@ public static class FamilyEndpoints
             var taskIds = tasks.Select(t => t.Id).ToList();
             var withPhoto = await db.Photos.Where(p => taskIds.Contains(p.TaskId)).Select(p => p.TaskId).ToListAsync(ct);
 
-            // Not essential: jars and chores still show if Gifting is down.
-            List<ChildGiftResponse> gifts = [];
-            try
-            {
-                var giftsResponse = await httpFactory.CreateClient("gifting").GetAsync($"/api/v1/internal/v1/gifts/for-child/{child.Id}", ct);
-                if (giftsResponse.IsSuccessStatusCode)
-                    gifts = await giftsResponse.Content.ReadFromJsonAsync<List<ChildGiftResponse>>(ct) ?? [];
-            }
-            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
-                                       || (ex is TaskCanceledException && !ct.IsCancellationRequested))
-            {
-            }
+            // Not essential: jars and chores still show if Gifting or Brokerage is down.
+            var investments = await db.JarInvestments.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct);
+            var owned = await Ownership.ForChildAsync(child.Id, investments, httpFactory, ct);
 
             return Results.Ok(new
             {
@@ -451,16 +452,20 @@ public static class FamilyEndpoints
                     .FirstOrDefaultAsync(ct)) is { } at ? ProfilePhoto.Version(at) : (long?)null,
                 jars = JarEndpoints.Jars(wallet),
                 jarChoices = JarEndpoints.Choices(await db.JarChoices.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
-                investments = JarEndpoints.History(await db.JarInvestments.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
-                pendingTasks = tasks.Where(t => !t.IsUpcoming(ChoreTask.Today())).Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null }),
-                giftedShares = gifts.Select(g => new { g.Symbol, g.Amount, g.Currency, g.RedeemedAtUtc })
+                investments = JarEndpoints.History(investments),
+                goals = GoalEndpoints.Goals(await db.JarGoals.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
+                lessonsDone = await db.Lessons.Where(x => x.ChildId == child.Id).Select(x => x.LessonId).ToListAsync(ct),
+                owned = owned.Items,
+                ownedComplete = owned.Complete,
+                // A repeating chore whose day hasn't come is listed too, marked so it can't be done yet.
+                pendingTasks = tasks.OrderBy(t => t.DueDate).Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null, dueDate = t.DueDate, repeats = t.Recurrence != TaskRecurrence.OneTime, upcoming = t.IsUpcoming(ChoreTask.Today()) }),
+                giftedShares = owned.Gifts.Select(g => new { g.Symbol, g.Amount, g.Currency, g.RedeemedAtUtc })
             });
         }).RequireAuthorization("ChildReadOnly");
     }
 
     private sealed record ChildAccountState(bool HasApplication);
     private sealed record ChildAccountResponse(Guid UserId, string LoginCode);
-    private sealed record ChildGiftResponse(Guid GiftId, string Symbol, decimal Amount, string Currency, DateTimeOffset RedeemedAtUtc);
     private sealed record LinkedUserResponse(Guid UserId);
 
     public sealed record CreateChildRequest(string DisplayName, DateOnly DateOfBirth, string Pin, string? Currency, Guid FamilyId = default,

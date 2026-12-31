@@ -30,6 +30,14 @@ public static class TradingEndpoints
         app.MapGet("/api/v1/trading/family-investments", FamilyInvestments)
             .RequireAuthorization("Applicant")
             .WithSummary("The orders the caller placed for people in their family");
+        // Service-to-service (the Gateway refuses /internal/): what was ordered for one family member.
+        app.MapGet("/api/v1/internal/v1/members/{memberId:guid}/investments",
+            async (Guid memberId, Infrastructure.Persistence.BrokerageDbContext db, CancellationToken ct) =>
+                Results.Ok(await db.FamilyInvestments.AsNoTracking()
+                    .Where(i => i.MemberId == memberId && i.State == "ordered")
+                    .OrderByDescending(i => i.CreatedAtUtc).Take(100)
+                    .Select(i => new { symbol = i.Symbol, amountAud = i.AmountAud, createdAtUtc = i.CreatedAtUtc })
+                    .ToListAsync(ct)));
         app.MapGet("/api/v1/trading/diagnose", Diagnose)
             .RequireAuthorization("Applicant")
             .WithSummary("Development only: runs the ViewTrade sign-in chain stage by stage and reports where it stops (no tokens)");

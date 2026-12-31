@@ -105,6 +105,11 @@ if (app.Environment.IsDevelopment())
     }
     // CreateTables never alters an existing table (see infra/sql/identity_profile_and_password_reset.sql).
     bootstrapDb.Database.ExecuteSqlRaw("""
+        CREATE TABLE IF NOT EXISTS identity.closure_requests (
+            "UserId" uuid NOT NULL PRIMARY KEY,
+            "Reason" character varying(1000),
+            "RequestedAtUtc" timestamp with time zone NOT NULL
+        );
         ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "FirstName" character varying(60);
         ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "FamilyName" character varying(60);
         ALTER TABLE identity.users ADD COLUMN IF NOT EXISTS "Phone" character varying(30);

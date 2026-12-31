@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GrowGift.Gifting.Application.Queries;
 
-public sealed record ChildGiftDto(Guid GiftId, string Symbol, decimal Amount, string Currency, DateTimeOffset RedeemedAtUtc);
+public sealed record ChildGiftDto(Guid GiftId, string Symbol, decimal Amount, string Currency, DateTimeOffset RedeemedAtUtc,
+    string? GiverName = null, string? GreetingMessage = null);
 
 public sealed record GetGiftsForChildQuery(Guid ChildId) : IRequest<IReadOnlyList<ChildGiftDto>>;
 
@@ -26,6 +27,6 @@ public sealed class GetGiftsForChildHandler(GiftingDbContext db)
             .Join(db.GiftOrders.AsNoTracking(),
                 g => g.OrderId, o => o.Id,
                 (g, o) => new ChildGiftDto(
-                    g.Id, o.Symbol, o.PurchaseAmount.Amount, o.PurchaseAmount.Currency, g.RedeemedAtUtc!.Value))
+                    g.Id, o.Symbol, o.PurchaseAmount.Amount, o.PurchaseAmount.Currency, g.RedeemedAtUtc!.Value, o.GiverName, o.GreetingMessage))
             .ToListAsync(ct);
 }

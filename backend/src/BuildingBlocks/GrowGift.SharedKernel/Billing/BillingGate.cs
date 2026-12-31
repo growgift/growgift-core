@@ -22,7 +22,8 @@ public static class BillingGate
     [
         "/api/v1/gifts/preview",
         "/api/v1/orders/sync-payment",
-        "/api/v1/onboarding/resolve-existing"
+        "/api/v1/onboarding/resolve-existing",
+        "/api/v1/auth/me/closure-request" // someone read-only must still be able to ask to leave
     ];
 
     /// <summary>Whether a read-only account's request must be refused. Service-to-service calls are left alone.</summary>

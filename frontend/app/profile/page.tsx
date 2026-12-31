@@ -11,6 +11,7 @@ import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { useRequireAuth } from "@/lib/auth";
 import { PortfolioView } from "@/components/PortfolioView";
 import { AccountDetails } from "@/components/AccountDetails";
+import { AccountClosure, ChildrenPortfolios, Documents } from "@/components/AccountExtras";
 import { activeTab, profileTabs } from "@/lib/profileTabs";
 import { SellDialog } from "@/components/SellDialog";
 import { sellUnavailableReason } from "@/lib/trading";
@@ -206,7 +207,15 @@ function Profile() {
       </nav>
 
       <div className="min-w-0 space-y-12">
-        {(tab === "profile" || tab === "password") && <AccountDetails view={tab} />}
+        {tab === "settings" && (
+          <>
+            <AccountDetails view="profile" />
+            <AccountDetails view="password" />
+            <AccountClosure />
+          </>
+        )}
+
+        {tab === "documents" && <Documents />}
 
         {tab === "subscription" && subscription && (
           <section className="space-y-3">
@@ -269,6 +278,8 @@ function Profile() {
                 />
               )}
             </section>
+
+            {session.role === "parent" && <ChildrenPortfolios />}
 
             {(openOrdersError || (openOrders && openOrders.length > 0)) && (
               <section className="space-y-3">

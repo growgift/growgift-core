@@ -9,6 +9,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     public DbSet<User> Users => Set<User>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<BillingEvent> BillingEvents => Set<BillingEvent>();
+    public DbSet<ClosureRequest> ClosureRequests => Set<ClosureRequest>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -47,6 +48,13 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             e.HasIndex(x => x.UserId).IsUnique();
             e.HasIndex(x => x.StripeCustomerId);
             e.HasIndex(x => x.StripeSubscriptionId);
+        });
+        b.Entity<ClosureRequest>(e =>
+        {
+            e.ToTable("closure_requests");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.Property(x => x.Reason).HasMaxLength(1000);
         });
         b.Entity<BillingEvent>(e => { e.ToTable("billing_events"); e.HasKey(x => x.EventId); });
         b.Entity<OutboxMessage>(e => { e.ToTable("outbox_messages"); e.HasKey(x => x.Id); });

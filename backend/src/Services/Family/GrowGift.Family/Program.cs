@@ -23,6 +23,7 @@ builder.Services.AddSingleton<IProducer<string, string>>(_ =>
     }).Build());
 builder.Services.AddScoped<IEventPublisher, OutboxEventPublisher<FamilyDbContext>>();
 builder.Services.AddHostedService<OutboxRelayService<FamilyDbContext>>();
+builder.Services.AddHostedService<GrowGift.Family.Application.WeeklyContributions>();
 
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<Program>());
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
@@ -136,6 +137,28 @@ if (app.Environment.IsDevelopment())
         );
         CREATE INDEX IF NOT EXISTS ix_jar_investments_batch ON family.jar_investments ("BatchId");
         CREATE INDEX IF NOT EXISTS ix_jar_investments_child ON family.jar_investments ("ChildId");
+        CREATE TABLE IF NOT EXISTS family.jar_goals (
+            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "Jar" character varying(16) NOT NULL,
+            "Name" character varying(60),
+            "TargetAud" numeric(18,2),
+            "WeeklyAud" numeric(18,2) NOT NULL,
+            "NextWeeklyDate" date,
+            "PhotoAtUtc" timestamp with time zone,
+            PRIMARY KEY ("ChildId", "Jar")
+        );
+        CREATE TABLE IF NOT EXISTS family.jar_goal_photos (
+            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "Jar" character varying(16) NOT NULL,
+            "Data" bytea NOT NULL,
+            PRIMARY KEY ("ChildId", "Jar")
+        );
+        CREATE TABLE IF NOT EXISTS family.lesson_progress (
+            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "LessonId" character varying(40) NOT NULL,
+            "CompletedAtUtc" timestamp with time zone NOT NULL,
+            PRIMARY KEY ("ChildId", "LessonId")
+        );
         -- The jars used to be named after lock periods. Money already in them carries over.
         UPDATE family.jar_entries SET "Jar" = 'Shares' WHERE "Jar" = 'ShortTerm';
         UPDATE family.jar_entries SET "Jar" = 'Indices' WHERE "Jar" = 'MediumTerm';
@@ -160,5 +183,6 @@ app.MapHealthChecks("/healthz");
 GrowGift.Family.Api.FamilyEndpoints.Map(app);
 GrowGift.Family.Api.ChoreEndpoints.Map(app);
 GrowGift.Family.Api.JarEndpoints.Map(app);
+GrowGift.Family.Api.GoalEndpoints.Map(app);
 GrowGift.Family.Api.PeopleEndpoints.Map(app);
 app.Run();

@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, type Me, type PersonalDetails, type ShippingAddress } from "@/lib/api";
 import { AddressFields, emptyAddress, isAddressComplete } from "@/components/AddressFields";
-import { PASSWORD_HINT, isValidPassword } from "@/lib/signup";
+import { isValidPassword } from "@/lib/signup";
+import { PasswordRule } from "@/components/PasswordRule";
 
 const inputCls = "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-2.5 text-sm focus:border-brand outline-none";
 const saveCls = "rounded-full bg-brand text-white px-5 py-2 text-sm font-semibold hover:bg-brand-deep disabled:opacity-40 transition-colors";
@@ -98,8 +99,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
     </div>
   );
 
-  const passwordProblem =
-    next && !isValidPassword(next) ? PASSWORD_HINT : confirm && confirm !== next ? "The new passwords don't match." : null;
+  const passwordProblem = confirm && confirm !== next ? "The new passwords don't match." : null;
 
   return (
     <section className="space-y-4">
@@ -207,6 +207,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
             <label key={label} className="block max-w-sm">
               <span className="text-sm font-bold">{label}</span>
               <input type="password" autoComplete={autoComplete} value={value} onChange={(e) => set(e.target.value)} className={inputCls} />
+              {label === "New password" && <PasswordRule password={next} />}
             </label>
           ))}
           {(error ?? passwordProblem) && <ErrorNote>{error ?? passwordProblem}</ErrorNote>}

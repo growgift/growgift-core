@@ -39,7 +39,7 @@ public static class JarEndpoints
         rows.OrderByDescending(i => i.CreatedAtUtc).Take(15).Select(Line);
 
     /// <summary>Runs one change to a child's jars at a time, so the same money can't be spent twice.</summary>
-    private static Task<T> OneAtATime<T>(FamilyDbContext db, Guid childId, Func<Task<T>> work, CancellationToken ct) =>
+    internal static Task<T> OneAtATime<T>(FamilyDbContext db, Guid childId, Func<Task<T>> work, CancellationToken ct) =>
         db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             db.ChangeTracker.Clear();

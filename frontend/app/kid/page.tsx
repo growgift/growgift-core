@@ -8,8 +8,13 @@ import { Avatar } from "@/components/Avatar";
 import { KidChores } from "@/components/KidChores";
 import { JARS, jarTotal } from "@/lib/jars";
 import { ChoreHistory } from "@/components/ChoreHistory";
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { GoalCards } from "@/components/GoalCards";
+import { LearningPanel } from "@/components/LearningPanel";
+import { OwnershipList } from "@/components/OwnershipList";
+import { aud, ownedTotal, shortDate } from "@/lib/family";
 import { api, ApiError } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
 
@@ -17,7 +22,25 @@ type ChildView = Awaited<ReturnType<typeof api.getChildView>>;
 
 const jarColour = { shares: "bg-kid-sky", indices: "bg-kid-mint", etfs: "bg-kid-sun" } as const;
 
-export default function KidView() {
+const TABS = [
+  ["shares", "My shares"],
+  ["gifts", "My gifts"],
+  ["jars", "My jars"],
+  ["chores", "My chores"],
+  ["learn", "Learn"],
+] as const;
+
+export default function KidPage() {
+  return (
+    <Suspense>
+      <KidView />
+    </Suspense>
+  );
+}
+
+function KidView() {
+  const requested = useSearchParams().get("tab");
+  const tab = TABS.find(([id]) => id === requested)?.[0] ?? "shares";
   const router = useRouter();
   const [view, setView] = useState<ChildView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,10 +82,12 @@ export default function KidView() {
   }
 
   const total = jarTotal(view.jars);
+  const gifts = view.owned.filter((i) => i.source === "gift");
+  const toDo = view.pendingTasks.filter((t) => !t.upcoming && t.state !== "Submitted").length;
 
   return (
     <div className="kid-bg min-h-[calc(100vh-4rem)]">
-      <div className="mx-auto max-w-3xl px-5 py-12 space-y-12">
+      <div className="mx-auto max-w-5xl px-5 py-10 space-y-10">
         <div className="text-center space-y-4">
           <div className="flex justify-center">
             <Avatar
@@ -74,71 +99,96 @@ export default function KidView() {
             />
           </div>
           <h1 className="font-display text-5xl font-bold">Hi {view.name}!</h1>
-          <p className="text-lg text-ink/75">Here is your money garden. Look how much you have!</p>
-          <div className="inline-block rounded-[2rem] border-4 border-kid-blue bg-white px-10 py-4 shadow-card">
-            <p className="font-mono text-6xl font-bold text-kid-blue">${total.toFixed(2)}</p>
-          </div>
-          <p className="text-ink/70">and it&apos;s all growing while you sleep <GGIcon name="moon" /></p>
+          <p className="text-lg text-ink/75">
+            You have {aud(total)} in your jars and {aud(ownedTotal(view.owned))} put into shares.
+          </p>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-3">
-          {JARS.map((j) => (
-            <div key={j.key} className={`rounded-[2rem] ${jarColour[j.key]} p-6 text-center border-4 border-white shadow-card`}>
-              <GGIcon name={j.icon} badge className="h-20 w-20" />
-              <p className="font-display text-3xl font-bold mt-3">{j.kidLabel}</p>
-              <p className="font-mono text-3xl font-bold mt-1">${view.jars[j.key].toFixed(2)}</p>
-              <p className="text-sm font-semibold text-ink/70 mt-2">{view.jarChoices.find((c) => c.jar === j.kind)?.name ?? "A grown-up will choose"}</p>
-            </div>
+        <nav aria-label="My pages" className="flex flex-wrap justify-center gap-2">
+          {TABS.map(([id, label]) => (
+            <Link
+              key={id}
+              href={`/kid?tab=${id}`}
+              scroll={false}
+              aria-current={id === tab ? "page" : undefined}
+              className={`rounded-full border-4 px-5 py-2 text-lg font-bold ${id === tab ? "border-kid-blue bg-white" : "border-white bg-white/60 hover:bg-white"}`}
+            >
+              {label}
+              {id === "chores" && toDo > 0 ? ` (${toDo})` : ""}
+            </Link>
           ))}
-        </div>
+        </nav>
 
-        {view.investments.some((i) => i.state === "ordered") && (
+        {tab === "shares" && (
+          <>
+            <OwnershipList items={view.owned} complete={view.ownedComplete} />
+            <p className="rounded-3xl bg-kid-sun px-5 py-4 text-center font-bold">
+              A grown-up looks after these for you. On your 18th birthday, they become officially, legally yours. <GGIcon name="cap" />
+            </p>
+          </>
+        )}
+
+        {tab === "gifts" && (
           <section className="space-y-3">
-            <h2 className="font-display text-4xl font-bold">Bought with your jars</h2>
-            {view.investments
-              .filter((i) => i.state === "ordered")
-              .map((i) => (
-                <p key={i.id} className="flex justify-between gap-3 rounded-3xl bg-white border-4 border-kid-mint px-5 py-4 text-lg font-bold">
-                  <span>{i.symbol}</span>
-                  <span className="font-mono">${i.amountAud.toFixed(2)}</span>
-                </p>
-              ))}
+            <h2 className="font-display text-4xl font-bold"><GGIcon name="gift" /> Gifts you&apos;ve received</h2>
+            {gifts.length === 0 ? (
+              <p className="rounded-3xl bg-white border-4 border-kid-sky px-5 py-4 font-semibold text-ink/75">
+                Nothing yet. When someone sends you a gift, a grown-up can redeem it for you.
+              </p>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {gifts.map((g, i) => (
+                  <li key={i} className="rounded-3xl bg-white border-4 border-kid-mint p-5 space-y-2">
+                    <p className="text-lg font-bold">{g.from ? `From ${g.from}` : "A gift for you"}</p>
+                    {g.message && <p className="italic">&ldquo;{g.message}&rdquo;</p>}
+                    <p className="flex justify-between gap-3 text-sm font-semibold text-ink/70">
+                      <span>A piece of {g.symbol} · {shortDate(g.atUtc)}</span>
+                      <span className="font-mono">{aud(g.amountAud)}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
 
-        <KidChores chores={view.pendingTasks} onChanged={load} />
-
-        <section className="rounded-3xl bg-white border-4 border-kid-sky px-5 py-4 empty:hidden">
-          <ChoreHistory />
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="font-display text-4xl font-bold"><GGIcon name="building" /> Companies you own a piece of</h2>
-          {view.giftedShares.length === 0 ? (
-            <p className="rounded-3xl bg-white border-4 border-kid-sky px-5 py-4 font-semibold text-ink/75">
-              Nothing yet. Ask a grown-up to redeem a gift for you! <GGIcon name="gift" />
-            </p>
-          ) : (
-            view.giftedShares.map((s, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between rounded-3xl bg-white border-4 border-kid-mint px-5 py-4"
-              >
-                <div>
-                  <p className="text-lg font-bold">You own a piece of {s.symbol}!</p>
-                  <p className="text-sm text-ink/65">
-                    ${s.amount.toFixed(2)} {s.currency} · {new Date(s.redeemedAtUtc).toLocaleDateString()}
-                  </p>
+        {tab === "jars" && (
+          <>
+            <div className="grid gap-5 sm:grid-cols-3">
+              {JARS.map((j) => (
+                <div key={j.key} className={`rounded-[2rem] ${jarColour[j.key]} p-6 text-center border-4 border-white shadow-card`}>
+                  <GGIcon name={j.icon} badge className="h-20 w-20" />
+                  <p className="font-display text-3xl font-bold mt-3">{j.kidLabel}</p>
+                  <p className="font-mono text-3xl font-bold mt-1">${view.jars[j.key].toFixed(2)}</p>
+                  <p className="text-sm font-semibold text-ink/70 mt-2">{view.jarChoices.find((c) => c.jar === j.kind)?.name ?? "A grown-up will choose"}</p>
                 </div>
-                <span className="rounded-full bg-kid-mint px-4 py-1.5 font-mono text-lg font-bold">{s.symbol}</span>
-              </div>
-            ))
-          )}
-        </section>
+              ))}
+            </div>
+            <section className="space-y-3">
+              <h2 className="font-display text-4xl font-bold">What I&apos;m saving for</h2>
+              <GoalCards childId={view.id} jars={view.jars} choices={view.jarChoices} goals={view.goals} />
+            </section>
+          </>
+        )}
 
-        <p className="rounded-3xl bg-kid-sun px-5 py-4 text-center font-bold">
-          On your 18th birthday, all of this becomes officially, legally yours. <GGIcon name="cap" />
-        </p>
+        {tab === "chores" && (
+          <>
+            <KidChores chores={view.pendingTasks} onChanged={load} />
+            <section className="rounded-3xl bg-white border-4 border-kid-sky px-5 py-4 empty:hidden">
+              <ChoreHistory />
+            </section>
+          </>
+        )}
+
+        {tab === "learn" && (
+          <LearningPanel
+            done={view.lessonsDone}
+            onComplete={async (id) => {
+              await api.markLessonDone(id);
+              await load();
+            }}
+          />
+        )}
       </div>
     </div>
   );

@@ -5,7 +5,8 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
-import { PASSWORD_HINT, isValidPassword } from "@/lib/signup";
+import { isValidPassword } from "@/lib/signup";
+import { PasswordRule } from "@/components/PasswordRule";
 
 export default function ResetPasswordPage() {
   return (
@@ -38,8 +39,7 @@ function ResetPassword() {
     }
   }
 
-  const problem =
-    password && !isValidPassword(password) ? PASSWORD_HINT : confirm && confirm !== password ? "The passwords don't match." : null;
+  const problem = confirm && confirm !== password ? "The passwords don't match." : null;
   const inputCls = "mt-1 w-full rounded-xl border-[1.5px] border-ink/20 bg-white px-4 py-3 focus:border-brand outline-none";
 
   return (
@@ -68,6 +68,7 @@ function ResetPassword() {
           <label className="block">
             <span className="text-sm font-bold">New password</span>
             <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
+            <PasswordRule password={password} />
           </label>
           <label className="block">
             <span className="text-sm font-bold">Confirm new password</span>

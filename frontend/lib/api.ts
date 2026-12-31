@@ -100,6 +100,10 @@ export type Me = {
 
 export type PersonalDetails = Pick<Me, "firstName" | "familyName" | "phone" | "dateOfBirth">;
 
+export type OwnedItem = { symbol: string; amountAud: number; source: "gift" | "jar" | "invested"; from: string | null; message: string | null; atUtc: string };
+export type JarGoal = { jar: JarKind; name: string | null; targetAud: number | null; weeklyAud: number; nextWeeklyDate: string | null; photoVersion: number | null };
+type ChildExtras = { goals: JarGoal[]; lessonsDone: string[]; owned: OwnedItem[]; ownedComplete: boolean };
+
 export type JarKind = "Shares" | "Indices" | "Etfs";
 export type JarBalances = { shares: number; indices: number; etfs: number };
 export type JarChoice = { jar: JarKind; symbol: string; name: string };
@@ -582,7 +586,7 @@ export const api = {
   // ----- Family -----
   listChildren() {
     return request<
-      {
+      ({
         id: string;
         name: string;
         dateOfBirth: string;
@@ -593,7 +597,7 @@ export const api = {
         jarChoices: JarChoice[];
         investments: JarInvestment[];
         pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; upcoming: boolean }[];
-      }[]
+      } & ChildExtras)[]
     >("/children");
   },
 
@@ -642,9 +646,9 @@ export const api = {
       jars: JarBalances & { currency: string };
       jarChoices: JarChoice[];
       investments: JarInvestment[];
-      pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean }[];
+      pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; upcoming: boolean }[];
       giftedShares: { symbol: string; amount: number; currency: string; redeemedAtUtc: string }[];
-    }>("/me/child-view");
+    } & ChildExtras>("/me/child-view");
   },
 
   /** Approved chores, ten to a page. No childId = the signed-in child's own. */
@@ -655,6 +659,33 @@ export const api = {
 
   submitChore(taskId: string) {
     return request<void>(`/tasks/${taskId}/submit`, { method: "POST" });
+  },
+
+  setJarGoal(childId: string, jar: JarKind, goal: { name: string | null; targetAud: number | null; weeklyAud: number }) {
+    return request<void>(`/children/${childId}/goals/${jar}`, { method: "PUT", body: JSON.stringify(goal) });
+  },
+
+  uploadGoalPhoto(childId: string, jar: JarKind, jpeg: Blob) {
+    return request<void>(`/children/${childId}/goals/${jar}/photo`, { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } });
+  },
+
+  async goalPhoto(childId: string, jar: JarKind): Promise<Blob> {
+    const token = getToken();
+    const res = await fetch(`${base}/children/${childId}/goals/${jar}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new ApiError(res.status, "photo.unavailable", "Couldn't load that picture.");
+    return res.blob();
+  },
+
+  markLessonDone(lessonId: string) {
+    return request<void>(`/me/lessons/${lessonId}`, { method: "PUT" });
+  },
+
+  closureRequest() {
+    return request<{ requestedAtUtc: string | null }>("/auth/me/closure-request");
+  },
+
+  requestClosure(reason: string) {
+    return request<void>("/auth/me/closure-request", { method: "POST", body: JSON.stringify({ reason }) });
   },
 
   jarOptions() {
