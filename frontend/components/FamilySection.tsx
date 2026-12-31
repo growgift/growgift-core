@@ -16,8 +16,10 @@ import { FamilyTreeLayout } from "@/components/FamilyTreeLayout";
 import { PersonPhoto } from "@/components/PersonPhoto";
 import { GGIcon } from "@/components/GGIcon";
 
-const card = "h-full rounded-2xl border border-sand-deep bg-white p-5 shadow-card flex flex-col gap-3";
-const primary = "block rounded-full bg-brand px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-brand-deep";
+const card = "flex min-h-[7.75rem] flex-col justify-between gap-2 rounded-xl border border-sand-deep bg-white p-3 shadow-card";
+const primary = "rounded-full bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-deep";
+const secondary = "rounded-full border border-sand-deep px-3 py-1.5 text-xs font-bold hover:bg-sand-soft";
+const TREE_FOLDED = "gg_family_tree_folded";
 
 /** The family at a glance: the family tree with what each person holds, their tasks and what they have achieved. */
 export function FamilySection() {
@@ -29,6 +31,13 @@ export function FamilySection() {
   const [portfolio, setPortfolio] = useState<Awaited<ReturnType<typeof api.portfolio>> | null>(null);
   const [rate, setRate] = useState<number | null>(null);
   const finished = useFinishedChores(children ?? []);
+  const [folded, setFolded] = useState(false);
+  // Remembered on this device, so the page opens the way it was left.
+  useEffect(() => setFolded(localStorage.getItem(TREE_FOLDED) === "1"), []);
+  function fold() {
+    localStorage.setItem(TREE_FOLDED, folded ? "0" : "1");
+    setFolded(!folded);
+  }
 
   useEffect(() => {
     if (!isParent) return;
@@ -104,36 +113,34 @@ export function FamilySection() {
   const ownerName = owner?.isYou ? (myName ?? "You") : "Account holder";
   const adults = [
     <div key="owner" className={card}>
-      <div className="flex gap-3">
-        <PersonPhoto person={owner} name={ownerName} onChanged={load} />
-        <div className="min-w-0">
-          <p className="truncate font-bold text-lg">{ownerName}</p>
-          <p className="text-sm text-ink/60">{owner?.isYou ? "You • Parent & account owner" : "Account holder"}</p>
+      <div className="flex items-center gap-3">
+        <PersonPhoto person={owner} name={ownerName} onChanged={load} small />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold">{ownerName}</p>
+          <p className="text-xs text-ink/60">{owner?.isYou ? "You • Account owner" : "Account holder"}</p>
         </div>
+        {owner?.isYou && <p className="font-bold">{value.parent === null ? "—" : aud(value.parent)}</p>}
       </div>
       {owner?.isYou && (
-        <>
-          <p className="text-3xl font-bold">{value.parent === null ? "—" : aud(value.parent)}</p>
-          <p className="text-sm text-ink/60">
-            {holdings
-              ? `Parent portfolio · ${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}${holdings.length ? ` (${holdings.slice(0, 2).map((h) => h.symbol).join(", ")}${holdings.length > 2 ? ", etc." : ""})` : ""}`
-              : "Portfolio value isn't available just now"}
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-xs text-ink/60">
+            {holdings ? `${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}` : "Portfolio not available"}
           </p>
-          <Link href="/profile?tab=portfolio" className="mt-auto block rounded-full border-[1.5px] border-sand-deep px-5 py-2.5 text-center text-sm font-bold hover:bg-sand-soft">
+          <Link href="/profile?tab=portfolio" className={secondary}>
             View account →
           </Link>
-        </>
+        </div>
       )}
     </div>,
     ...partners.map((p) => {
       const person = personOf(p.id);
       return (
         <div key={p.id} className={card}>
-          <div className="flex gap-3">
-            <PersonPhoto person={person} name={p.email} onChanged={load} />
+          <div className="flex items-center gap-3">
+            <PersonPhoto person={person} name={p.email} onChanged={load} small />
             <div className="min-w-0">
-              <p className="truncate font-bold" title={p.email}>{p.email}</p>
-              <p className="text-sm text-ink/60">{person?.isYou ? "Partner (you)" : "Partner"}</p>
+              <p className="truncate text-sm font-bold" title={p.email}>{p.email}</p>
+              <p className="text-xs text-ink/60">{person?.isYou ? "Partner (you)" : "Partner"}</p>
               <button type="button" onClick={() => setRemoving({ kind: "partner", id: p.id, name: p.email })} className="text-xs font-semibold text-red-700 hover:underline">
                 Remove partner
               </button>
@@ -144,34 +151,59 @@ export function FamilySection() {
     }),
   ];
 
-  const branches = kids.map((c, i) => {
-    const waiting = c.pendingTasks.filter((t) => !t.upcoming && t.state === "Submitted").length;
-    return (
-      <div key={c.id} className={card}>
-        <div className="flex gap-3">
-          <PersonPhoto person={personOf(c.id)} name={c.name} onChanged={load} />
-          <div className="min-w-0">
-            <p className="truncate font-bold text-lg">{c.name}</p>
-            <p className="text-sm text-ink/60">Child • {ageOf(c.dateOfBirth)} yrs • transfers at 18</p>
-          </div>
+  const toApprove = (c: (typeof kids)[number]) => c.pendingTasks.filter((t) => !t.upcoming && t.state === "Submitted").length;
+
+  const branches = kids.map((c, i) => (
+    <div key={c.id} className={card}>
+      <div className="flex items-center gap-3">
+        <PersonPhoto person={personOf(c.id)} name={c.name} onChanged={load} small />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold">{c.name}</p>
+          <p className="text-xs text-ink/60">{ageOf(c.dateOfBirth)} yrs{c.loginCode ? ` • code ${c.loginCode}` : ""}</p>
+          {toApprove(c) > 0 && <p className="text-xs font-bold text-bronze">{toApprove(c)} to approve</p>}
         </div>
-        <p className="text-3xl font-bold">{aud(value.children[i])}</p>
-        <p className="text-sm text-ink/60">
-          {c.loginCode ? `Kids' login code: ${c.loginCode} • ` : ""}Shares, Indices, ETFs
-        </p>
-        <Link href={`/family/${c.id}`} className={`${primary} mt-auto`}>
+        <p className="font-bold">{aud(value.children[i])}</p>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <Link href={`/family/${c.id}?tab=tasks`} aria-label={`Assign a task to ${c.name}`} className={`${secondary} whitespace-nowrap`}>
+          Assign a task
+        </Link>
+        <Link href={`/family/${c.id}`} className={`${primary} min-w-0 truncate`}>
           Open {c.name}&apos;s Profile →
         </Link>
-        <Link href={`/family/${c.id}?tab=tasks`} className="text-center text-sm font-bold text-bronze hover:underline">
-          Assign a task to {c.name}
-          {waiting > 0 ? ` • ${waiting} to approve` : ""}
-        </Link>
       </div>
-    );
-  });
+    </div>
+  ));
+
+  // The folded tree: one line with everybody on it.
+  const chip = "flex items-center gap-2 rounded-full border border-sand-deep bg-white px-4 py-2 text-sm hover:bg-sand-soft";
+  const summary = (
+    <ul className="flex flex-wrap gap-2">
+      {owner?.isYou && (
+        <li>
+          <Link href="/profile?tab=portfolio" className={chip}>
+            <b>{ownerName}</b> {value.parent === null ? "—" : aud(value.parent)}
+          </Link>
+        </li>
+      )}
+      {partners.map((p) => (
+        <li key={p.id} className={chip}>
+          <b>{p.email}</b> Partner
+        </li>
+      ))}
+      {kids.map((c, i) => (
+        <li key={c.id}>
+          <Link href={`/family/${c.id}`} className={chip}>
+            <b>{c.name}</b> {aud(value.children[i])}
+            {toApprove(c) > 0 && <span className="rounded-full bg-sand px-2 text-xs font-bold">{toApprove(c)} to approve</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <section className="mx-auto max-w-6xl px-5 py-12 space-y-8">
+    <section className="mx-auto max-w-6xl px-5 py-8 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-5xl font-semibold">Our Family</h1>
@@ -197,10 +229,10 @@ export function FamilySection() {
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="rounded-2xl border border-[#d8c49a] bg-gradient-to-r from-sand-soft to-sand px-6 py-5">
+      <div className="rounded-2xl border border-[#d8c49a] bg-gradient-to-r from-sand-soft to-sand px-5 py-3">
         <p className="text-xs font-bold uppercase tracking-wider text-[#a5813f]">Total family value</p>
         <p className="flex flex-wrap items-center gap-4">
-          <span className="text-4xl font-bold">{children ? aud(value.total) : "…"}</span>
+          <span className="text-3xl font-bold">{children ? aud(value.total) : "…"}</span>
           <span className="rounded-full bg-[#dfece3] px-3 py-1 text-sm">
             {growth === null ? "" : `${growth >= 0 ? "+" : ""}${growth.toFixed(1)}% on your shares • `}
             {active} active {active === 1 ? "portfolio" : "portfolios"}
@@ -214,7 +246,17 @@ export function FamilySection() {
       </div>
 
       {children === null && !error && <p className="text-ink/50">Loading your family…</p>}
-      <FamilyTreeLayout adults={adults} branches={branches} />
+      {children && (
+        <section aria-label="Family tree" className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-bold">Family tree</h2>
+            <button type="button" aria-expanded={!folded} onClick={fold} className="text-sm font-bold text-bronze hover:underline">
+              {folded ? "Show tree ▾" : "Minimise ▴"}
+            </button>
+          </div>
+          {folded ? summary : <FamilyTreeLayout adults={adults} branches={branches} />}
+        </section>
+      )}
 
       {registered && children?.length === 0 && (
         <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-10 text-center space-y-3">

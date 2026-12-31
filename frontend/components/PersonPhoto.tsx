@@ -6,10 +6,10 @@ import { toUploadJpeg } from "@/lib/photo";
 import { Avatar } from "@/components/Avatar";
 
 /** A family member's picture. Where allowed, clicking it changes it. */
-export function PersonPhoto({ person, name, onChanged }: { person: FamilyPerson | undefined; name: string; onChanged: () => Promise<unknown> }) {
+export function PersonPhoto({ person, name, onChanged, small = false }: { person: FamilyPerson | undefined; name: string; onChanged: () => Promise<unknown>; small?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const big = "h-16 w-16 text-lg";
+  const big = small ? "h-11 w-11 text-sm" : "h-16 w-16 text-lg";
 
   if (!person) return <span aria-hidden="true" className={`${big} block shrink-0 rounded-full bg-sand-soft`} />;
 
@@ -32,7 +32,7 @@ export function PersonPhoto({ person, name, onChanged }: { person: FamilyPerson 
       {person.canChange ? (
         <label className="relative cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-brand" title={`Change ${name}'s photo`}>
           {picture}
-          <span aria-hidden="true" className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
+          <span aria-hidden="true" className={`absolute -bottom-1 -right-1 flex items-center justify-center rounded-full bg-ink font-bold text-white ${small ? "h-4 w-4 text-xs" : "h-6 w-6 text-sm"}`}>
             +
           </span>
           <input
