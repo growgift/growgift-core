@@ -2,8 +2,9 @@
 
 import { ErrorNote } from "@/components/ErrorNote";
 import { useState } from "react";
+import { Modal } from "@/components/FamilyModals";
 import { api, ApiError } from "@/lib/api";
-import { checkoutErrorMessage, describeSubscription, planSummary, subscribeLabel, trialDaysLeft, type SubscriptionView } from "@/lib/billing";
+import { checkoutErrorMessage, describeSubscription, pauseControl, planSummary, subscribeLabel, trialDaysLeft, type SubscriptionView } from "@/lib/billing";
 
 const TONE: Record<string, string> = {
   good: "border-brand/50 bg-brand/10",
@@ -12,16 +13,36 @@ const TONE: Record<string, string> = {
   bad: "border-red-700 bg-red-50",
 };
 
+const PRIMARY = "rounded-full bg-brand text-white px-6 py-2.5 text-sm font-semibold hover:bg-brand-deep transition disabled:opacity-50";
+const SECONDARY = "rounded-full border-[1.5px] border-ink bg-white px-6 py-2.5 text-sm font-semibold hover:bg-sand-soft transition disabled:cursor-not-allowed disabled:opacity-40";
+
 /**
- * Shows where the signed-in person's subscription stands and the one button that makes sense for it.
- * Both buttons hand off to Stripe-hosted pages; no card detail ever touches this site.
+ * Shows where the signed-in person's subscription stands and the buttons that make sense for it.
+ * Card entry hands off to Stripe-hosted pages; no card detail ever touches this site.
  */
 export function SubscriptionCard({ view }: { view: SubscriptionView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const d = describeSubscription(view);
   // Counts down while the account is in its free period, with or without a card on file.
-  const daysLeft = view.required && (view.status === "trialing" || !view.entitled) ? trialDaysLeft(view.freeUntil, view.trialDays) : null;
+  const daysLeft = view.required && view.status !== "paused" && (view.status === "trialing" || !view.entitled) ? trialDaysLeft(view.freeUntil, view.trialDays) : null;
+
+  const pause = pauseControl(view);
+  const [confirming, setConfirming] = useState(false);
+
+  async function setPaused(paused: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setSubscriptionPaused(paused);
+      // Reload so the read-only banner and every page pick up the new token.
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+      setConfirming(false);
+      setBusy(false);
+    }
+  }
 
   async function go(kind: "subscribe" | "manage") {
     setBusy(true);
@@ -56,16 +77,45 @@ export function SubscriptionCard({ view }: { view: SubscriptionView }) {
       )}
       {d.action === "subscribe" && view.available && <p className="text-sm font-semibold">{planSummary(view)}</p>}
       {d.action !== "none" && view.available && (
-        <button
-          onClick={() => go(d.action === "manage" ? "manage" : "subscribe")}
-          disabled={busy}
-          className="rounded-full bg-brand text-white px-6 py-2.5 text-sm font-semibold hover:bg-brand-deep transition disabled:opacity-50"
-        >
-          {busy ? "Opening…" : d.action === "manage" ? "Manage card" : subscribeLabel(view)}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {pause.state === "resume" && (
+            <button onClick={() => setPaused(false)} disabled={busy} className={PRIMARY}>
+              {busy ? "Resuming…" : "Resume subscription"}
+            </button>
+          )}
+          <button
+            onClick={() => go(d.action === "manage" ? "manage" : "subscribe")}
+            disabled={busy}
+            className={pause.state === "resume" ? SECONDARY : PRIMARY}
+          >
+            {busy && pause.state !== "resume" && !confirming ? "Opening…" : d.action === "manage" ? "Manage card" : subscribeLabel(view)}
+          </button>
+          {(pause.state === "ready" || pause.state === "locked") && (
+            <button onClick={() => setConfirming(true)} disabled={busy || pause.state === "locked"} className={SECONDARY}>
+              Pause subscription
+            </button>
+          )}
+        </div>
       )}
+      {view.available && pause.note && <p className="text-xs text-ink/60">{pause.note}</p>}
       {d.action !== "none" && !view.available && <p className="text-xs text-ink/60">Subscriptions aren&apos;t available just yet.</p>}
       {error && <ErrorNote>{error}</ErrorNote>}
+      {confirming && (
+        <Modal title="Pause your subscription?" onClose={() => setConfirming(false)}>
+          <p className="text-sm text-ink/70">
+            You won&apos;t be charged while it&apos;s paused. Your account becomes read-only straight away: you can see everything, but not invest, sell, redeem or make
+            changes until you resume. The period you&apos;ve already paid for isn&apos;t refunded.
+          </p>
+          <div className="flex justify-end gap-3">
+            <button onClick={() => setConfirming(false)} disabled={busy} className={SECONDARY}>
+              Keep it going
+            </button>
+            <button onClick={() => setPaused(true)} disabled={busy} className={PRIMARY}>
+              {busy ? "Pausing…" : "Pause subscription"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

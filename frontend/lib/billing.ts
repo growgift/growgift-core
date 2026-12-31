@@ -19,6 +19,8 @@ export type SubscriptionView = {
   /** True for accounts registered after billing began: adding a card is part of finishing registration. */
   cardRequired?: boolean;
   cancelAtPeriodEnd: boolean;
+  /** True once the free trial is over and payments are up to date. The server decides. */
+  canPause?: boolean;
   price: PlanPrice;
   available: boolean;
 };
@@ -104,6 +106,13 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
         tone: v.cancelAtPeriodEnd ? "warn" : "good",
         action: "manage",
       };
+    case "paused":
+      return {
+        headline: "Subscription paused",
+        detail: "Nothing is charged while you're paused. Your account is read-only: you can sign in and see everything. Resume to make changes again; your next payment is then on your usual billing date.",
+        tone: "warn",
+        action: "manage",
+      };
     case "past_due":
       return {
         headline: "Payment didn't go through",
@@ -161,6 +170,19 @@ export function describeSubscription(v: SubscriptionView): { headline: string; d
     default:
       return { headline: "Checking your subscription", detail: "We're confirming the latest status with our payment provider.", tone: "info", action: "subscribe" };
   }
+}
+
+/**
+ * The pause button: "ready" once out of the free trial, "locked" (shown but disabled, with the reason) before that
+ * or while a payment is failing, "resume" when paused, and hidden when there is nothing to pause.
+ */
+export function pauseControl(v: Pick<SubscriptionView, "required" | "status" | "canPause" | "billingOk">): { state: "ready" | "locked" | "resume" | "hidden"; note: string | null } {
+  if (!v.required) return { state: "hidden", note: null };
+  if (v.status === "paused") return { state: "resume", note: null };
+  if (v.canPause) return { state: "ready", note: null };
+  if (v.status === "trialing" || (v.status === "none" && v.billingOk)) return { state: "locked", note: "You can pause once your free period has ended." };
+  if (v.status === "past_due") return { state: "locked", note: "You can pause once the failed payment has gone through." };
+  return { state: "hidden", note: null };
 }
 
 /** After sign-in: anyone the server says must sort out billing goes to the subscribe page first, then on to where they were headed. */

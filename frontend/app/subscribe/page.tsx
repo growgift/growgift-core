@@ -53,7 +53,7 @@ function Subscribe() {
         <>
           <p className="text-ink/70">{view.required ? planSummary(view) : "Your account type doesn't need a subscription."}</p>
           <SubscriptionCard view={view} />
-          {view.required && <p className="text-xs text-ink/60">{cardRuleNote(view.minCardMonths)}</p>}
+          {view.required && view.status !== "paused" && <p className="text-xs text-ink/60">{cardRuleNote(view.minCardMonths)}</p>}
           <ul className="text-sm text-ink/70 list-disc pl-5 space-y-1">
             <li>Payment is taken securely by Stripe. We never see or store your card number.</li>
             <li>If your free period or subscription ends, your account becomes read-only: you can sign in and see everything, but not invest, sell, redeem or make changes until you subscribe.</li>

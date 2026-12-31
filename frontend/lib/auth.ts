@@ -13,6 +13,8 @@ export type Session = {
   billingOk: boolean;
   /** True when the server would like this person to add a card (they may skip while their free period runs). */
   billingPrompt: boolean;
+  /** True while the person has paused their subscription. */
+  paused: boolean;
 };
 
 export function parseSession(): Session | null {
@@ -28,6 +30,7 @@ export function parseSession(): Session | null {
       viewTradeAccount: payload.viewtrade_account ?? null,
       billingOk: String(payload.billing_ok ?? "true").toLowerCase() !== "false",
       billingPrompt: String(payload.billing_prompt ?? "false").toLowerCase() === "true",
+      paused: payload.subscription === "paused",
     };
   } catch {
     return null;

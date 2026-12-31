@@ -10,6 +10,7 @@ public static class SubscriptionStatus
     public const string Trialing = "trialing";
     public const string Active = "active";
     public const string PastDue = "past_due";            // Stripe is still retrying the payment
+    public const string Paused = "paused";               // no charges, account read-only, until resumed
 }
 
 /// <summary>What the policy needs to know about a stored subscription (no EF types, so it is trivially testable).</summary>
@@ -28,8 +29,18 @@ public static class SubscriptionPolicy
     public static bool IsEntitled(string status) =>
         status is SubscriptionStatus.Trialing or SubscriptionStatus.Active or SubscriptionStatus.PastDue;
 
-    /// <summary>Statuses where a new Checkout must be refused because a live subscription already exists.</summary>
-    public static bool HasLiveSubscription(string? status) => status is not null && IsEntitled(status);
+    /// <summary>
+    /// Statuses where a subscription still exists at Stripe, so a new Checkout must be refused. A paused one exists
+    /// (and must be resumed, not replaced) even though it doesn't entitle the account.
+    /// </summary>
+    public static bool HasLiveSubscription(string? status) =>
+        status is not null && (IsEntitled(status) || status == SubscriptionStatus.Paused);
+
+    /// <summary>
+    /// Only a paid-up subscription past its free trial can be paused. A failed payment has to be settled first:
+    /// Stripe keeps retrying invoices raised before a pause.
+    /// </summary>
+    public static bool CanPause(string? status) => status == SubscriptionStatus.Active;
 
     /// <summary>When this person's free period ends: <paramref name="trialDays"/> days after they registered.</summary>
     public static DateTimeOffset FreeUntil(DateTimeOffset userCreatedAtUtc, int trialDays) =>
@@ -40,12 +51,13 @@ public static class SubscriptionPolicy
     /// subscription (a trial counts) exists, registration is incomplete.
     /// </summary>
     public static bool CardRequiredAtRegistration(UserRole role, DateTimeOffset userCreatedAtUtc, SubscriptionState? sub, DateTimeOffset? enforceFromUtc) =>
-        enforceFromUtc is { } ef && RoleMustSubscribe(role) && userCreatedAtUtc >= ef && !(sub is not null && IsEntitled(sub.Status));
+        enforceFromUtc is { } ef && RoleMustSubscribe(role) && userCreatedAtUtc >= ef && !HasLiveSubscription(sub?.Status);
 
     /// <summary>
     /// The decision written into the token as billing_ok. False makes the account read-only.
     ///  - enforcement switched off, or a role that doesn't subscribe: passes;
     ///  - a trialing/active/past_due subscription passes;
+    ///  - a paused subscription is blocked, whatever is left of the free period;
     ///  - if the card-at-registration rule is on (<paramref name="cardFromUtc"/>), an account registered after it
     ///    with no live subscription is blocked straight away;
     ///  - otherwise the account has its free days counted from registration, then stops.
@@ -55,13 +67,14 @@ public static class SubscriptionPolicy
     {
         if (!enforced || !RoleMustSubscribe(role)) return true;
         if (sub is not null && IsEntitled(sub.Status)) return true;
+        if (sub?.Status == SubscriptionStatus.Paused) return false;
         if (cardFromUtc is { } cardFrom && userCreatedAtUtc >= cardFrom) return false;
         return nowUtc < FreeUntil(userCreatedAtUtc, trialDays);
     }
 
     /// <summary>True when we should invite this person to add a card (older accounts may skip while their free period runs).</summary>
     public static bool NeedsCardPrompt(UserRole role, SubscriptionState? sub, DateTimeOffset? enforceFromUtc) =>
-        enforceFromUtc is not null && RoleMustSubscribe(role) && !(sub is not null && IsEntitled(sub.Status));
+        enforceFromUtc is not null && RoleMustSubscribe(role) && !HasLiveSubscription(sub?.Status);
 
     /// <summary>
     /// Where Stripe's trial should end so the first charge lands exactly when the free period does. Null = no trial

@@ -561,6 +561,12 @@ export const api = {
     return result.url;
   },
 
+  /** Pauses or resumes charging. The new token makes the account read-only (or not) straight away. */
+  async setSubscriptionPaused(paused: boolean) {
+    const result = await request<{ accessToken: string }>(`/billing/${paused ? "pause" : "resume"}`, { method: "POST" });
+    setToken(result.accessToken);
+  },
+
   /** Asks the server to re-read the subscription from Stripe (covers a slow webhook) and re-issues the token. */
   async syncSubscription() {
     const result = await request<{ accessToken: string }>("/billing/sync", { method: "POST" });

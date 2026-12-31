@@ -120,3 +120,11 @@ New tables (`subscriptions`, `billing_events`) are not created by development au
 
 ## 10. Before going live
 Test mode run of every item in section 6; real webhook endpoint with its own secret; live key set only in Production; price and GST reviewed; terms and refund wording agreed.
+
+## Pausing a subscription
+
+- **Pause** (`POST /api/v1/billing/pause`) is offered only for an `active` subscription, so not during the free trial or while a payment is failing. It sets Stripe's `pause_collection[behavior]=void`: invoices raised while paused are voided, so nothing is debited.
+- Stripe still reports the subscription as `active`; GrowGift stores it as `paused`, which makes the account read-only.
+- **Resume** (`POST /api/v1/billing/resume`) clears `pause_collection`. The billing cycle doesn't move: the next charge is on the usual date, and nothing is charged at the moment of resuming.
+- Pausing or resuming in the Stripe Dashboard reaches GrowGift through `customer.subscription.updated`.
+- No database change is needed.

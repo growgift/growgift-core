@@ -9,12 +9,22 @@ public sealed record SyncDecision(string Status, bool TrialUsed, bool CardChecke
 /// </summary>
 public static class BillingSync
 {
+    /// <summary>
+    /// Stripe leaves a subscription "active" while its payment collection is paused; for us that is "paused".
+    /// A cancelled or unpaid one stays as it is.
+    /// </summary>
+    public static string EffectiveStatus(StripeSubscriptionSnapshot snap)
+    {
+        var status = SubscriptionPolicy.MapStripeStatus(snap.StripeStatus);
+        return snap.Paused && SubscriptionPolicy.IsEntitled(status) ? SubscriptionStatus.Paused : status;
+    }
+
     public static SyncDecision Decide(
         StripeSubscriptionSnapshot snap,
         string? existingStatus, string? existingSubscriptionId, bool existingTrialUsed, bool existingCardChecked,
         DateTimeOffset nowUtc, int minCardMonths)
     {
-        var status = SubscriptionPolicy.MapStripeStatus(snap.StripeStatus);
+        var status = EffectiveStatus(snap);
         var sameSub = existingSubscriptionId == snap.SubscriptionId;
 
         // We cancelled this subscription ourselves for a short-lived card: keep saying why, don't downgrade to "canceled".

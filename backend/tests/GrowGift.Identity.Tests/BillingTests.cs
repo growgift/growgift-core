@@ -213,6 +213,48 @@ public class BillingTests
         Assert.False(SubscriptionPolicy.IsEntitled("unknown"));
     }
 
+    // ---- pausing ----
+
+    [Fact] public void A_paused_account_is_read_only_even_inside_its_free_days()
+    {
+        var paused = new SubscriptionState("paused", true);
+        Assert.False(Ok(UserRole.Parent, Now.AddDays(-5), paused, null, Now));
+        Assert.False(Ok(UserRole.Recipient, Now.AddYears(-1), paused, Enforce, Now));
+        Assert.True(SubscriptionPolicy.BillingOk(UserRole.Parent, Now.AddYears(-1), paused, null, 90, Now, enforced: false));
+    }
+
+    [Fact] public void Only_a_paid_up_subscription_past_its_trial_can_be_paused()
+    {
+        Assert.True(SubscriptionPolicy.CanPause("active"));
+        foreach (var no in new[] { "trialing", "past_due", "paused", "canceled", "none", null })
+            Assert.False(SubscriptionPolicy.CanPause(no));
+    }
+
+    [Fact] public void A_paused_subscription_is_resumed_not_replaced_or_asked_for_a_card()
+    {
+        var paused = new SubscriptionState("paused", true);
+        Assert.True(SubscriptionPolicy.HasLiveSubscription("paused"));
+        Assert.False(SubscriptionPolicy.NeedsCardPrompt(UserRole.Parent, paused, Enforce));
+        Assert.False(SubscriptionPolicy.CardRequiredAtRegistration(UserRole.Parent, Enforce.AddDays(1), paused, Enforce));
+    }
+
+    [Fact] public void Stripes_paused_collection_is_stored_as_paused_and_resuming_restores_active()
+    {
+        var snap = Snap("active", new(12, 2030));
+        var paused = BillingSync.Decide(snap with { Paused = true }, "active", "sub_1", true, true, Now, 6);
+        Assert.Equal("paused", paused.Status);
+        Assert.True(paused.TrialUsed); Assert.True(paused.CardChecked); Assert.False(paused.CancelAtStripe);
+        var resumed = BillingSync.Decide(snap, "paused", "sub_1", true, true, Now, 6);
+        Assert.Equal("active", resumed.Status);
+        Assert.False(resumed.CancelAtStripe);
+    }
+
+    [Fact] public void Cancelling_a_paused_subscription_shows_it_as_cancelled()
+    {
+        var d = BillingSync.Decide(Snap("canceled", null) with { Paused = true }, "paused", "sub_1", true, true, Now, 6);
+        Assert.Equal("canceled", d.Status);
+    }
+
     // ---- configuration safety ----
 
     private static BillingOptions Opts(Dictionary<string, string> env) =>

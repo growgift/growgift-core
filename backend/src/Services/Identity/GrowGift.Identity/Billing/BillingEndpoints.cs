@@ -22,6 +22,8 @@ public static class BillingEndpoints
         v1.MapPost("/checkout", Checkout).RequireAuthorization("Buyer");
         v1.MapPost("/portal", Portal).RequireAuthorization("Buyer");
         v1.MapPost("/sync", Sync).RequireAuthorization("Buyer");   // webhook fallback, like Gifting's sync-payment
+        v1.MapPost("/pause", Pause).RequireAuthorization("Buyer");
+        v1.MapPost("/resume", Resume).RequireAuthorization("Buyer");   // identity has no read-only gate, so a paused account can
         v1.MapPost("/webhook", Webhook).AllowAnonymous();          // signature-verified
     }
 
@@ -72,6 +74,7 @@ public static class BillingEndpoints
             minCardMonths = options.MinCardMonths,
             trialEndsAt = sub?.TrialEndsAtUtc,
             cancelAtPeriodEnd = sub?.CancelAtPeriodEnd ?? false,
+            canPause = SubscriptionPolicy.CanPause(sub?.Status),
             price,
             available = Unavailable(options, env) is null
         });
@@ -161,6 +164,57 @@ public static class BillingEndpoints
         return Results.Ok(new { accessToken = await tokens.IssueAccessTokenAsync(user, db, ct), expiresInSeconds = 900 });
     }
 
+    private static Task<IResult> Pause(ClaimsPrincipal principal, IdentityDbContext db, IStripeBilling stripe,
+        BillingOptions options, IHostEnvironment env, GrowGift.Identity.Infrastructure.TokenService tokens, ILogger<BillingOptions> logger, CancellationToken ct) =>
+        SetPaused(true, principal, db, stripe, options, env, tokens, logger, ct);
+
+    private static Task<IResult> Resume(ClaimsPrincipal principal, IdentityDbContext db, IStripeBilling stripe,
+        BillingOptions options, IHostEnvironment env, GrowGift.Identity.Infrastructure.TokenService tokens, ILogger<BillingOptions> logger, CancellationToken ct) =>
+        SetPaused(false, principal, db, stripe, options, env, tokens, logger, ct);
+
+    /// <summary>
+    /// Pauses or resumes the caller's own subscription. Decided on what Stripe says now, not on our copy. The reply
+    /// carries a new token so read-only starts (or ends) at once rather than when the old token expires.
+    /// </summary>
+    private static async Task<IResult> SetPaused(bool pause, ClaimsPrincipal principal, IdentityDbContext db, IStripeBilling stripe,
+        BillingOptions options, IHostEnvironment env, GrowGift.Identity.Infrastructure.TokenService tokens, ILogger<BillingOptions> logger, CancellationToken ct)
+    {
+        if (Unavailable(options, env) is { } why) return NotConfigured(why);
+        var userId = UserId(principal);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null) return Results.Unauthorized();
+        var sub = await db.Subscriptions.FirstOrDefaultAsync(s => s.UserId == userId, ct);
+        if (sub?.StripeSubscriptionId is null)
+            return Results.NotFound(new { error = new { code = "subscription.none", message = "There's no subscription yet." } });
+
+        try
+        {
+            var snap = await stripe.GetSubscriptionAsync(sub.StripeSubscriptionId, ct);
+            if (snap is null)
+                return Results.NotFound(new { error = new { code = "subscription.none", message = "There's no subscription yet." } });
+            var status = BillingSync.EffectiveStatus(snap);
+            var alreadyDone = pause ? status == SubscriptionStatus.Paused : SubscriptionPolicy.IsEntitled(status);
+            var allowed = pause ? SubscriptionPolicy.CanPause(status) : status == SubscriptionStatus.Paused;
+            if (allowed) snap = await stripe.SetPausedAsync(sub.StripeSubscriptionId, pause, ct);
+
+            await BillingApplier.ApplyAsync(db, stripe, options, snap with { UserId = userId }, DateTimeOffset.UtcNow, logger, ct);
+            await db.SaveChangesAsync(ct);
+
+            if (!allowed && !alreadyDone)
+                return Results.Conflict(new { error = new {
+                    code = pause ? "subscription.not_pausable" : "subscription.not_paused",
+                    message = pause
+                        ? "You can pause once your free period has ended and your payments are up to date."
+                        : "This subscription isn't paused." } });
+        }
+        catch (StripeException e)
+        {
+            logger.LogWarning("Stripe couldn't pause or resume a subscription for {UserId}: {Code}", userId, e.StripeError?.Code ?? "unknown");
+            return Results.Json(new { error = new { code = "billing.stripe_error", message = "We couldn't update your subscription just now. Please try again." } }, statusCode: 502);
+        }
+        return Results.Ok(new { accessToken = await tokens.IssueAccessTokenAsync(user, db, ct), expiresInSeconds = 900 });
+    }
+
     private static async Task<IResult> Webhook(HttpRequest request, IdentityDbContext db, IStripeBilling stripe,
         BillingOptions options, ILogger<BillingOptions> logger, CancellationToken ct)
     {
@@ -239,9 +293,9 @@ public static class BillingApplier
         }
 
         // A late event about an OLDER, finished subscription must not overwrite a newer live one.
-        var snapStatus = SubscriptionPolicy.MapStripeStatus(snap.StripeStatus);
+        var snapStatus = BillingSync.EffectiveStatus(snap);
         if (row.StripeSubscriptionId is not null && row.StripeSubscriptionId != snap.SubscriptionId
-            && !SubscriptionPolicy.IsEntitled(snapStatus) && SubscriptionPolicy.IsEntitled(row.Status))
+            && !SubscriptionPolicy.HasLiveSubscription(snapStatus) && SubscriptionPolicy.HasLiveSubscription(row.Status))
             return;
 
         var d = BillingSync.Decide(snap, row.Status, row.StripeSubscriptionId, row.TrialUsed, row.CardCheckedAtUtc is not null, now, options.MinCardMonths);

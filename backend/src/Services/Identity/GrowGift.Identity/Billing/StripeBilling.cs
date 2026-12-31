@@ -13,6 +13,8 @@ public interface IStripeBilling
     Task<StripeSubscriptionSnapshot?> GetSubscriptionAsync(string subscriptionId, CancellationToken ct);
     Task<StripeSubscriptionSnapshot?> FindLatestForCustomerAsync(string customerId, CancellationToken ct);
     Task CancelSubscriptionAsync(string subscriptionId, CancellationToken ct);
+    /// <summary>Pauses or resumes payment collection and returns the subscription as it now stands.</summary>
+    Task<StripeSubscriptionSnapshot> SetPausedAsync(string subscriptionId, bool paused, CancellationToken ct);
 }
 
 /// <summary>
@@ -95,6 +97,16 @@ public sealed class StripeBilling : IStripeBilling
     public Task CancelSubscriptionAsync(string subscriptionId, CancellationToken ct) =>
         new SubscriptionService().CancelAsync(subscriptionId, cancellationToken: ct);
 
+    public async Task<StripeSubscriptionSnapshot> SetPausedAsync(string subscriptionId, bool paused, CancellationToken ct)
+    {
+        var update = new SubscriptionUpdateOptions();
+        // "void" cancels each invoice raised while paused, so nothing is debited and nothing is owed afterwards.
+        if (paused) update.PauseCollection = new SubscriptionPauseCollectionOptions { Behavior = "void" };
+        else update.AddExtraParam("pause_collection", ""); // an empty value is how Stripe unsets it
+        var s = await new SubscriptionService().UpdateAsync(subscriptionId, update, cancellationToken: ct);
+        return await ToSnapshotAsync(s, ct);
+    }
+
     private async Task<StripeSubscriptionSnapshot> ToSnapshotAsync(Stripe.Subscription s, CancellationToken ct)
     {
         Guid? userId = s.Metadata is not null && s.Metadata.TryGetValue("user_id", out var raw) && Guid.TryParse(raw, out var g) ? g : null;
@@ -112,6 +124,6 @@ public sealed class StripeBilling : IStripeBilling
         var card = pm?.Card is { } c2 ? new CardInfo((int)c2.ExpMonth, (int)c2.ExpYear) : null;
 
         DateTimeOffset? trialEnd = s.TrialEnd is { } t ? new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)) : null;
-        return new StripeSubscriptionSnapshot(s.Id, s.CustomerId, userId, s.Status, trialEnd, s.CancelAtPeriodEnd, card);
+        return new StripeSubscriptionSnapshot(s.Id, s.CustomerId, userId, s.Status, trialEnd, s.CancelAtPeriodEnd, card, s.PauseCollection is not null);
     }
 }

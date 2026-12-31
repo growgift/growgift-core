@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canSkipSubscribe, cardRuleNote, checkoutErrorMessage, describeSubscription, formatDate, formatPrice, isSubscriptionError,
-  planSummary, postLoginDestination, subscribeLabel, trialDaysLeft, type SubscriptionView,
+  planSummary, postLoginDestination, pauseControl, subscribeLabel, trialDaysLeft, type SubscriptionView,
 } from "../lib/billing.ts";
 
 const base: SubscriptionView = {
@@ -133,4 +133,15 @@ test("the card button never promises a new trial, and no wording offers cancella
   assert.equal(subscribeLabel({ billingOk: false, trialEligible: true }), "Add card and subscribe");
   for (const v of [base, { ...base, trialEligible: false }, { ...base, freeUntil: "2099-01-01T00:00:00Z" }])
     assert.doesNotMatch(planSummary(v), /cancel/i);
+});
+
+test("the pause button unlocks only after the free trial, and becomes resume while paused", () => {
+  const at = (status: string, canPause = false, billingOk = true) => pauseControl({ required: true, status, canPause, billingOk }).state;
+  assert.equal(at("trialing"), "locked");
+  assert.equal(at("none"), "locked");
+  assert.equal(at("active", true), "ready");
+  assert.equal(at("past_due"), "locked");
+  assert.equal(at("paused", false, false), "resume");
+  assert.equal(at("canceled", false, false), "hidden");
+  assert.equal(pauseControl({ required: false, status: "active", canPause: true, billingOk: true }).state, "hidden");
 });

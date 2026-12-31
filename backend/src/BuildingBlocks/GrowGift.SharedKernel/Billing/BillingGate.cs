@@ -41,7 +41,7 @@ public static class BillingGate
         error = new
         {
             code = "subscription.required",
-            message = "Your account is read-only because your free period or subscription has ended. Subscribe to make changes again. Your gifts and investments are safe."
+            message = "Your account is read-only because your subscription is paused or has ended. Resume or subscribe under My Profile to make changes again. Your gifts and investments are safe."
         }
     };
 }
