@@ -73,6 +73,10 @@ public sealed class ViewTradeQuestionConfigResolver
         }
     }
 
+    /// <summary>The identifier of a question ViewTrade names by id, or null when it isn't in the config.</summary>
+    public string? IdentifierFor(int questionId) =>
+        _byIdentifier.Values.SelectMany(v => v).FirstOrDefault(e => e.QuestionId == questionId)?.SystemIdentifier;
+
     /// <summary>Total questions loaded — useful for a startup sanity check/log line.</summary>
     public int QuestionCount => _byIdentifier.Values.Sum(v => v.Count);
 

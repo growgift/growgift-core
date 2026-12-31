@@ -8,7 +8,7 @@
     "section_name": "Account Type",
     "question_label": "Tax form information",
     "is_optional": false,
-    "multiple_answers": false,
+    "multiple_answers": true,
     "options": [
       {
         "option_id": 27053,

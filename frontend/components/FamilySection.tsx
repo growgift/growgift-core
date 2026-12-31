@@ -93,6 +93,30 @@ export function FamilySection() {
 
   if (!session) return null; // redirecting to login
 
+  // The family tree starts only after the owner's own brokerage registration (the server enforces the same).
+  const registered = parseSession()?.kycApproved ?? session.kycApproved;
+  const register = (
+    <Link
+      href="/kyc?then=/family"
+      className="inline-block rounded-full bg-brand text-white px-8 py-3 font-semibold hover:bg-brand-deep transition"
+    >
+      Complete my registration
+    </Link>
+  );
+
+  if (!isParent && !registered) {
+    return (
+      <section className="ticket mx-auto my-16 max-w-lg p-8 text-center space-y-5">
+        <h2 className="font-display text-3xl font-semibold">Register yourself first</h2>
+        <p className="text-ink/70">
+          Your family tree starts with you. Once your registration with our brokerage partner is approved, you can add
+          your children and partner.
+        </p>
+        {register}
+      </section>
+    );
+  }
+
   if (!isParent) {
     return (
       <section className="ticket mx-auto my-16 max-w-lg p-8 text-center space-y-5">
@@ -123,18 +147,29 @@ export function FamilySection() {
             Approve chores, watch jars grow, and hand it all over — officially — at 18.
           </p>
         </div>
-        <button
-          onClick={() => setShowAddChild(true)}
-          className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition"
-        >
-          + Add a child
-        </button>
-        <button
-          onClick={() => setShowAddPartner(true)}
-          className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition"
-        >
-          + Add a partner
-        </button>
+        {registered ? (
+          <>
+            <button
+              onClick={() => setShowAddChild(true)}
+              className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition"
+            >
+              + Add a child
+            </button>
+            <button
+              onClick={() => setShowAddPartner(true)}
+              className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition"
+            >
+              + Add a partner
+            </button>
+          </>
+        ) : (
+          <div className="ticket w-full p-5 space-y-3">
+            <p className="text-sm text-ink/70">
+              Adding people opens once your own registration with our brokerage partner is approved.
+            </p>
+            {register}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[17rem_1fr] lg:items-start">
@@ -147,7 +182,7 @@ export function FamilySection() {
 
           {children === null && <p className="text-ink/50">Loading your family…</p>}
 
-          {children?.length === 0 && (
+          {registered && children?.length === 0 && (
             <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-12 text-center space-y-3">
               <GGIcon name="sprout" badge className="h-20 w-20" />
               <p className="font-display text-2xl">Plant the first branch</p>

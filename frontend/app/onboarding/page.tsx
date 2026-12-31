@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorNote } from "@/components/ErrorNote";
+import { COUNTRY_CODES, draftPhone, phoneProblem, splitPhone, toE164 } from "@/lib/phone";
 import { GGIcon } from "@/components/GGIcon";
 import { BrandIcon } from "@/components/BrandIcon";
 import { verificationMessage } from "@/lib/verification";
@@ -103,7 +104,7 @@ const steps: { title: string; fields: (Radio | Text | CountrySelect | MultiSelec
       { id: "applicant.primary.dob", label: "Date of birth", type: "date" },
       { id: "applicant.primary.email.personal", label: "Email address" },
       // Mobile only: a home phone can't receive a one-time code. The phone type is filled in when saving.
-      { id: "applicant.primary.phone.mobile", label: "Mobile phone", placeholder: "+61 4xx xxx xxx" },
+      { id: "applicant.primary.phone.mobile", label: "Mobile phone" },
       { id: "applicant.primary.citizenship.country.us", label: "Are you a US citizen?", options: ["Yes", "No"] } as Radio,
       { id: "applicant.primary.citizenship.country", label: "Country of citizenship", kind: "country" } as CountrySelect,
       { id: "applicant.primary.birth-country.country.us", label: "Were you born in the US?", options: ["Yes", "No"] } as Radio,
@@ -168,7 +169,12 @@ const steps: { title: string; fields: (Radio | Text | CountrySelect | MultiSelec
       { id: "applicant.primary.employment.employer", label: "Employer (if employed)" },
       { id: "applicant.primary.employment.source-of-funds", label: "Primary source of funds", options: ["Savings", "Investments"] } as Radio,
       { id: "applicant.primary.employment.income.source.not-employed", label: "If not employed, what is your source of income? (leave blank if employed)" },
-      { id: "applicant.primary.w8.ftin.not-required", label: "Is a Foreign Tax ID Number (FTIN) not required in your country of tax residence?", options: ["Yes", "No"] } as Radio,
+      { id: "applicant.primary.w8.ftin.not-required", label: "Choose Yes only if you are NOT legally required to have a Foreign Tax ID Number (FTIN)", options: ["Yes", "No"] } as Radio,
+      {
+        id: "applicant.primary.w8.ftin",
+        label: "Foreign Tax ID Number (in Australia, your Tax File Number)",
+        showIf: (a) => a["applicant.primary.w8.ftin.not-required"] === "No",
+      },
       { id: "applicant.primary.w8.special-rate.applicable", label: "Does a special withholding tax rate apply to you under a tax treaty?", options: ["Yes", "No"] } as Radio,
       // applicant.primary.w8.treaty-country is NOT asked here — its
       // question_label IS the beneficial-owner residency certification
@@ -251,6 +257,7 @@ const agreements = [
 
 const EMAIL = "applicant.primary.email.personal";
 const MOBILE = "applicant.primary.phone.mobile";
+const FTIN = "applicant.primary.w8.ftin";
 
 export default function OnboardingPage() {
   return (
@@ -357,6 +364,8 @@ function Onboarding() {
     });
   }
 
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+
   async function saveStep() {
     setBusy(true);
     setError(null);
@@ -383,17 +392,40 @@ function Onboarding() {
         }
       }
 
+      // The mobile number is checked here, next to its two fields, and saved as one value.
+      let mobile: string | null = null;
+      if (step === 0) {
+        const entered = splitPhone(answers[MOBILE] ?? "");
+        const problem = phoneProblem(entered);
+        setPhoneError(problem);
+        if (problem) {
+          setEditing((s) => new Set(s).add(MOBILE));
+          setError("Please check your mobile phone number.");
+          setBusy(false);
+          return;
+        }
+        mobile = toE164(entered);
+        set(MOBILE, mobile);
+      }
+
+      const ftin = steps[step].fields.find((f) => f.id === FTIN);
+      if (ftin?.showIf?.(answers, multiAnswers) && !/^[A-Za-z0-9 .-]+$/.test((answers[FTIN] ?? "").trim())) {
+        setError("Enter your Foreign Tax ID Number using letters, digits, spaces, dots or hyphens. In Australia this is your Tax File Number.");
+        setBusy(false);
+        return;
+      }
+
       const current = steps[step].fields
         .filter((f): f is Radio | Text | CountrySelect => !("multiOptions" in f))
         .filter((f) => (!f.showIf || f.showIf(answers, multiAnswers)) && answers[f.id])
-        .map((f) => ({ systemIdentifier: f.id, value: answers[f.id] }));
+        .map((f) => ({ systemIdentifier: f.id, value: f.id === MOBILE && mobile ? mobile : answers[f.id] }));
 
       const currentMulti = steps[step].fields
         .filter((f): f is MultiSelect => "multiOptions" in f)
         .filter((f) => (!f.showIf || f.showIf(answers, multiAnswers)) && (multiAnswers[f.id]?.length ?? 0) > 0)
         .map((f) => ({ systemIdentifier: f.id, values: multiAnswers[f.id] }));
 
-      if (step === 0 && answers[MOBILE]) currentMulti.push({ systemIdentifier: "applicant.primary.phone.type", values: ["Mobile phone"] });
+      if (mobile) currentMulti.push({ systemIdentifier: "applicant.primary.phone.type", values: ["Mobile phone"] });
 
       if (current.length) await api.saveOnboardingAnswers(current, childId);
       if (currentMulti.length) await api.saveOnboardingAnswers(currentMulti, childId);
@@ -418,7 +450,20 @@ function Onboarding() {
     }
   }
 
+  // What the brokerage partner refused at the last submit, in the form's own words and with the step to fix it on.
+  const [issues, setIssues] = useState<{ field: string; problem: string }[]>([]);
+  const described = issues.map(({ field, problem }) => {
+    const index = steps.findIndex((s) => s.fields.some((f) => f.id === field));
+    const label =
+      steps[index]?.fields.find((f) => f.id === field)?.label ??
+      fileSteps.find((f) => f.id === field)?.label ??
+      agreements.find((a) => a.id === field)?.text;
+    const what = problem === "required" ? "is missing" : "wasn't accepted";
+    return { field, label, what, step: index >= 0 ? index : null };
+  });
+
   async function submit() {
+    setIssues([]);
     setBusy(true);
     setError(null);
     try {
@@ -436,6 +481,8 @@ function Onboarding() {
       const message =
         e instanceof ApiError ? e.message : "Submission failed — your answers are saved, try again shortly.";
       setError(message);
+      setIssues(e instanceof ApiError ? e.issues : []);
+      window.scrollTo({ top: 0, behavior: "smooth" }); // the reasons are at the top; the button is at the bottom
       setEmailTakenMessage(e instanceof ApiError && e.code === "onboarding.viewtrade_user_exists" ? message : null);
     } finally {
       setBusy(false);
@@ -504,7 +551,26 @@ function Onboarding() {
 
       {error && (
         <div className="space-y-3">
-          <ErrorNote>{error}</ErrorNote>
+          <ErrorNote>
+          {error}
+          {described.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-4 font-normal">
+              {described.filter((i) => i.label).map((i) => (
+                <li key={i.field}>
+                  <span className="font-bold">{i.label}</span> {i.what}.{" "}
+                  {i.step !== null && (
+                    <button type="button" onClick={() => setStep(i.step!)} className="font-bold underline">
+                      Fix in &ldquo;{steps[i.step].title}&rdquo;
+                    </button>
+                  )}
+                </li>
+              ))}
+              {described.some((i) => !i.label) && (
+                <li>Something GrowGift fills in for you wasn&apos;t accepted. Please contact support.</li>
+              )}
+            </ul>
+          )}
+        </ErrorNote>
           {error === emailTakenMessage && (
             <button
               onClick={signOutForDifferentEmail}
@@ -570,6 +636,39 @@ function Onboarding() {
                     Edit
                   </button>
                 </div>
+              </div>
+            ) : f.id === MOBILE ? (
+              <div key={f.id}>
+                <p className="text-sm font-bold">{f.label}</p>
+                <div className="flex gap-3">
+                  <select
+                    aria-label="Country code"
+                    value={splitPhone(answers[f.id] ?? "").code}
+                    onChange={(e) => {
+                      set(f.id, draftPhone({ code: e.target.value, number: splitPhone(answers[f.id] ?? "").number }));
+                      setPhoneError(null);
+                    }}
+                    className={`${inputCls} !w-auto max-w-[45%]`}
+                  >
+                    <option value="" disabled>Country code</option>
+                    {COUNTRY_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="tel"
+                    aria-label="Mobile number"
+                    autoComplete="tel-national"
+                    value={splitPhone(answers[f.id] ?? "").number}
+                    onChange={(e) => {
+                      set(f.id, draftPhone({ code: splitPhone(answers[f.id] ?? "").code, number: e.target.value }));
+                      setPhoneError(null);
+                    }}
+                    placeholder="412 345 678"
+                    className={`${inputCls} min-w-0 flex-1`}
+                  />
+                </div>
+                {phoneError && <div className="mt-2"><ErrorNote>{phoneError}</ErrorNote></div>}
               </div>
             ) : "kind" in f && f.kind === "country" ? (
               <label key={f.id} className="block">

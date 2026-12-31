@@ -137,16 +137,14 @@ await scenario("3. Existing family: children listed, none duplicated by refresh 
   assert.equal(mock.calls.filter((c) => c === "POST /children").length, 0);
 });
 
-await scenario("4. Needs identity check: only at claim time, returns to the gift afterwards", async ({ page, visited }) => {
+await scenario("4. Not registered yet: identity check comes before the family step", async ({ page, visited }) => {
   await revealGift(page);
   await page.getByRole("button", { name: "Claim this gift" }).click();
   await page.locator('input[type="email"]').fill("existing@example.com");
   await page.locator('input[type="password"]').fill("whatever-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByText("Who's this for?").waitFor();
-  assert.ok(!visited.some((v) => /\/kyc/.test(v)), "no KYC before the recipient step");
-  await page.getByRole("button", { name: "Myself" }).click();                  // kyc not approved → identity check now
-  await page.waitForURL(/\/kyc\?then=%2Fredeem%3Fresume%3D1/);
+  await page.waitForURL(/\/kyc\?then=%2Fredeem%3Fresume%3D1/);              // the parent registers first
+  assert.ok(!mock.calls.includes("POST /auth/me/become-parent"), "no family before registration");
 }, { kyc: "none" });
 
 await scenario("5. Refresh on the preview keeps the gift; expired context gives a clear recovery message", async ({ page }) => {

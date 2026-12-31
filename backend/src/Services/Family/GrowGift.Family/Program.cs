@@ -66,14 +66,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorizationBuilder()
-    // Deliberately no kyc_status requirement here — building a family tree
-    // (adding children, linking a partner) is just organizational data and
-    // doesn't need a brokerage account to exist yet. KYC is enforced where
-    // it actually matters: at redemption time, via Gifting's own
-    // "KycApproved" policy on POST /gifts/redeem. Requiring it here too
-    // meant a brand-new parent couldn't even create their first child
-    // profile before finishing broker onboarding — backwards from the
-    // intended flow (build the tree, pick a recipient, then onboard).
+    // No kyc_status requirement in the policy itself: a parent can always see and run the family they have. Adding
+    // people to it does need the owner's approved application - see NeedsRegistration in FamilyEndpoints.
     .AddPolicy("Parent", p => p.RequireAuthenticatedUser().RequireClaim("role", "parent"))
     // "ChildReadOnly" = looking only, for the child or a parent.
     .AddPolicy("ChildReadOnly", p => p.RequireAuthenticatedUser().RequireClaim("role", "child", "parent"))

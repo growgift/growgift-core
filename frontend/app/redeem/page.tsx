@@ -181,18 +181,14 @@ function RedeemForm() {
       return;
     }
 
+    // The account owner is registered with the brokerage BEFORE there is any family tree, also when the gift is
+    // for a child. Anyone not registered yet goes to /kyc and comes back here (resume=1).
+    if (!(await ensureRegistered(() => void goToClaim()))) return;
+
     setBusy(true);
     setError(null);
     try {
-      // Every recipient picks up family capabilities right here if they
-      // don't have them yet — building a family tree needs no KYC (see
-      // Family's Program.cs "Parent" policy, which deliberately doesn't
-      // require kyc_status), so there's no reason to gate discovering it
-      // behind an existing "parent" role someone may not have. A no-op if
-      // they're already a parent. This also fixes the actual ordering bug:
-      // KYC used to be checked before this, sending a brand-new recipient
-      // straight to broker onboarding without ever offering to set up
-      // their family tree or pick who the gift is for first.
+      // Family features are added here if the recipient doesn't have them yet. A no-op for a parent.
       if (session.role !== "parent") {
         await api.becomeParent();
       }
@@ -219,34 +215,27 @@ function RedeemForm() {
     }
   }
 
-  // KYC is checked here — after a recipient has been picked, not before —
-  // matching the intended order (build family tree → pick recipient → THEN
-  // broker onboarding if needed). The account that actually gets onboarded
-  // is always the logged-in caller (the custodian), regardless of who was
-  // picked: see RedeemGiftCommand and GiftRedeemedConsumer, which always
-  // buy into the caller's own ViewTrade account, never a separate one per
-  // child. Returning here from /kyc lands back on the recipient step (code
-  // and family both reload automatically) rather than auto-resubmitting —
-  // claiming a real financial gift always needs one final explicit click.
   // Before sending anyone into broker onboarding, ask the backend whether they
   // already have a fully onboarded ViewTrade account (matched on their VERIFIED
   // e-mail, server-side). Only "start/continue onboarding" goes to /kyc; an
   // existing approved account goes straight to the claim; anything unclear
   // STOPS with a retry instead of risking a duplicate application. The gift
   // code stays saved throughout (savePending), so leaving and returning is fine.
-  const [gate, setGate] = useState<{ action: Extract<GateAction, { kind: "stop" }>; beneficiaryChildId?: string } | null>(null);
+  const [gate, setGate] = useState<{ action: Extract<GateAction, { kind: "stop" }>; retry: () => void } | null>(null);
 
   async function proceedToClaim(beneficiaryChildId?: string) {
+    if (await ensureRegistered(() => void proceedToClaim(beneficiaryChildId))) await claim(beneficiaryChildId);
+  }
+
+  /** True once the caller has a usable brokerage account. Otherwise sends them to register, or shows why not. */
+  async function ensureRegistered(retry: () => void): Promise<boolean> {
     const session = parseSession();
     if (!session) {
       savePending(code);
       router.push(buildLoginUrl(REDEEM_RESUME_PATH));
-      return;
+      return false;
     }
-    if (!needsBrokerageCheck(session)) {
-      void claim(beneficiaryChildId);
-      return;
-    }
+    if (!needsBrokerageCheck(session)) return true;
 
     setBusy(true);
     setError(null);
@@ -258,17 +247,14 @@ function RedeemForm() {
     try {
       const { decision } = await api.resolveExistingAccount();
       const action = actionFor(decision);
-      if (devSimulated && action.kind !== "proceed") {
-        await claim(beneficiaryChildId);
-        return;
-      }
+      if (devSimulated && action.kind !== "proceed") return true;
       if (action.kind === "onboard") {
         router.push(`/kyc?then=${encodeURIComponent(REDEEM_RESUME_PATH)}`);
-        return;
+        return false;
       }
       if (action.kind === "stop") {
-        setGate({ action, beneficiaryChildId });
-        return;
+        setGate({ action, retry });
+        return false;
       }
       // Existing, fully onboarded account: onboarding is skipped, but the claim itself still runs
       // exactly as before (it needs the refreshed token to carry the linked account).
@@ -285,18 +271,19 @@ function RedeemForm() {
             message: "We found your brokerage account and are finishing linking it. Your gift is saved — try again in a moment.",
             retryable: true,
           },
-          beneficiaryChildId,
+          retry,
         });
-        return;
+        return false;
       }
-      await claim(beneficiaryChildId);
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         router.push(buildLoginUrl(REDEEM_RESUME_PATH));
-        return;
+        return false;
       }
       // Couldn't establish ViewTrade status: NOT "no account". Never start onboarding on a guess.
-      setGate({ action: STATUS_UNAVAILABLE, beneficiaryChildId });
+      setGate({ action: STATUS_UNAVAILABLE, retry });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -327,6 +314,30 @@ function RedeemForm() {
       setBusy(false);
     }
   }
+
+  const gateNotice = gate && (
+    <div role="alert" className="ticket p-5 space-y-3 text-left">
+      <p className="font-semibold">{gate.action.title}</p>
+      <p className="text-sm text-ink/70">{gate.action.message}</p>
+      {gate.action.retryable && (
+        <button
+          onClick={gate.retry}
+          disabled={busy}
+          className="rounded-full bg-ink text-canvas px-6 py-2 text-sm font-semibold disabled:opacity-40"
+        >
+          {busy ? "Checking…" : "Try again"}
+        </button>
+      )}
+      {process.env.NODE_ENV !== "production" && (
+        <p className="text-xs text-ink/50">
+          Dev only:{" "}
+          <Link href={`/kyc?then=${encodeURIComponent(REDEEM_RESUME_PATH)}`} className="underline">
+            go to verification anyway
+          </Link>
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-xl px-5 py-20">
@@ -413,6 +424,7 @@ function RedeemForm() {
                 )}
               </div>
 
+              {gateNotice}
               {error && <ErrorNote>{error}</ErrorNote>}
               <button
                 onClick={goToClaim}
@@ -483,29 +495,7 @@ function RedeemForm() {
             <AddChildModal onClose={() => setShowAddMember(false)} onDone={refreshFamily} />
           )}
 
-          {gate && (
-            <div role="alert" className="ticket p-5 space-y-3 text-left">
-              <p className="font-semibold">{gate.action.title}</p>
-              <p className="text-sm text-ink/70">{gate.action.message}</p>
-              {gate.action.retryable && (
-                <button
-                  onClick={() => void proceedToClaim(gate.beneficiaryChildId)}
-                  disabled={busy}
-                  className="rounded-full bg-ink text-canvas px-6 py-2 text-sm font-semibold disabled:opacity-40"
-                >
-                  {busy ? "Checking…" : "Try again"}
-                </button>
-              )}
-              {process.env.NODE_ENV !== "production" && (
-                <p className="text-xs text-ink/50">
-                  Dev only:{" "}
-                  <Link href={`/kyc?then=${encodeURIComponent(REDEEM_RESUME_PATH)}`} className="underline">
-                    go to verification anyway
-                  </Link>
-                </p>
-              )}
-            </div>
-          )}
+          {gateNotice}
           {error && <ErrorNote>{error}</ErrorNote>}
         </div>
       )}

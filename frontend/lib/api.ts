@@ -150,7 +150,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body?.error?.code ?? "unknown", scrubSecrets(body?.error?.message ?? res.statusText));
+    throw new ApiError(res.status, body?.error?.code ?? "unknown", scrubSecrets(body?.error?.message ?? res.statusText), body?.error?.issues);
   }
   // "No content" replies (approving a chore) have no body to read; parsing one would report success as a failure.
   if (res.status === 204) return undefined as T;
@@ -162,6 +162,8 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** What the brokerage partner didn't accept, when it said. */
+    public issues: { field: string; problem: string }[] = [],
   ) {
     super(message);
   }

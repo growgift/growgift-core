@@ -21,6 +21,22 @@ public static class FamilyEndpoints
     // against the raw caller id directly, which is exactly the gap that
     // meant a linked partner couldn't see their own family's children
     // before this existed.
+    /// <summary>
+    /// The family tree starts only once its owner is registered with the brokerage (an approved application). A linked
+    /// partner is not the owner: the owner was already registered when they linked them.
+    /// </summary>
+    private static bool NeedsRegistration(ClaimsPrincipal user, Guid callerId, Guid familyId) =>
+        familyId == callerId && user.FindFirstValue("kyc_status") != "approved";
+
+    private static readonly object RegistrationRequiredBody = new
+    {
+        error = new
+        {
+            code = "family.registration_required",
+            message = "Complete your own registration with our brokerage partner before adding people to your family."
+        }
+    };
+
     private static async Task<Guid> GetEffectiveFamilyIdAsync(Guid callerId, FamilyDbContext db, CancellationToken ct)
     {
         var partner = await db.Partners.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == callerId, ct);
@@ -94,6 +110,8 @@ public static class FamilyEndpoints
                 return Results.Json(GrowGift.SharedKernel.Billing.BillingGate.BlockedBody, statusCode: StatusCodes.Status402PaymentRequired);
             var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var familyId = await GetEffectiveFamilyIdAsync(callerId, db, ct);
+            if (NeedsRegistration(user, callerId, familyId))
+                return Results.Json(RegistrationRequiredBody, statusCode: StatusCodes.Status403Forbidden);
 
             // Retry/refresh/double-click safety: the same name + date of birth
             // in the same family is the same child, not a new one. Returns the
@@ -147,6 +165,8 @@ public static class FamilyEndpoints
                 return Results.Json(GrowGift.SharedKernel.Billing.BillingGate.BlockedBody, statusCode: StatusCodes.Status402PaymentRequired);
             var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var familyId = await GetEffectiveFamilyIdAsync(callerId, db, ct);
+            if (NeedsRegistration(user, callerId, familyId))
+                return Results.Json(RegistrationRequiredBody, statusCode: StatusCodes.Status403Forbidden);
 
             var identity = httpFactory.CreateClient("identity");
             var linkResponse = await identity.PostAsJsonAsync("/api/v1/auth/internal/v1/users/link-as-parent",

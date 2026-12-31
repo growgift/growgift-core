@@ -299,6 +299,19 @@ public static class OnboardingEndpoints
         var clientIp = ClientIp.From(forwardedFor, remoteIp);
         var application = await GetOrCreateAsync(db, userId, ct);
 
+        // Checked before anything is sent, so a number ViewTrade would refuse gets a message saying what to change.
+        var homeCountry = application.Answers.GetValueOrDefault("applicant.primary.address.home.country");
+        var mobile = PhoneNumbers.ToE164(application.Answers.GetValueOrDefault("applicant.primary.phone.mobile"), homeCountry);
+        if (mobile is null)
+            return Results.BadRequest(new
+            {
+                error = new
+                {
+                    code = "onboarding.invalid_phone",
+                    message = "Please check your mobile phone number. Go back to \"About you\", choose the country code and enter the number, for example +61 and 412 345 678."
+                }
+            });
+
         var begun = application.BeginSubmission();
         if (begun.IsFailure) return begun.Error.ToProblem();
         await db.SaveChangesAsync(ct);
@@ -353,7 +366,7 @@ public static class OnboardingEndpoints
                         FirstName: application.Answers.GetValueOrDefault("applicant.primary.name.first", ""),
                         LastName: application.Answers.GetValueOrDefault("applicant.primary.name.last", ""),
                         Email: email,
-                        Phone: application.Answers.GetValueOrDefault("applicant.primary.phone.mobile", ""),
+                        Phone: mobile,
                         Username: email); // email is already guaranteed-unique in GrowGift; simplest stable ViewTrade username
 
                     umaUserId = await submitter.RegisterUserAsync(registration, ct);
@@ -398,6 +411,10 @@ public static class OnboardingEndpoints
                 allAnswers["applicant.primary.w8.treaty-country"] = homeCountryCode;
             }
 
+            foreach (var id in allAnswers.Keys.Where(k => k.StartsWith("applicant.primary.phone.")).ToList())
+                if (PhoneNumbers.ToE164(allAnswers[id], homeCountry) is { } formatted)
+                    allAnswers[id] = formatted;
+
             var resolved = new List<ResolvedAnswer>();
             foreach (var (systemIdentifier, value) in allAnswers)
             {
@@ -432,21 +449,7 @@ public static class OnboardingEndpoints
                 else if (question.Options is { Count: > 0 })
                 {
                     var optionId = resolver.ResolveOptionId(systemIdentifier, value);
-                    // Confirmed via real captured examples: "checkbox" type
-                    // questions use the multi-select wrapped array shape
-                    // ([{"data": "id"}]) even when only one option is being
-                    // sent — e.g. application.acknowledgment.tax-form-information
-                    // (question_id 27128) is type_name "checkbox" with only
-                    // one valid option, yet still needs [{"data":"27053"}],
-                    // not a bare "27053" string. "radio" type questions use
-                    // the bare string. Sending a checkbox question's answer
-                    // as a bare string is accepted with no error but never
-                    // actually registers — this was the root cause of
-                    // tax-form-information staying unchecked on the
-                    // dashboard despite no error ever surfacing.
-                    data = question.TypeName == "checkbox"
-                        ? new object[] { new { data = optionId.ToString() } }
-                        : optionId.ToString();
+                    data = question.OptionAnswer(optionId);
                 }
                 else
                 {
@@ -593,7 +596,9 @@ public static class OnboardingEndpoints
                 {
                     code = "onboarding.submission_failed",
                     message = "Our brokerage partner couldn't accept the application. Your answers are saved — this can be retried.",
-                    detail = e.Message
+                    issues = e is ViewTradeApiException refused
+                        ? SubmissionIssues.From(refused.ResponseBody, resolver.IdentifierFor)
+                        : []
                 }
             }, statusCode: 502);
         }
