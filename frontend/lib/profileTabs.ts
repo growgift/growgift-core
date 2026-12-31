@@ -27,3 +27,16 @@ export function activeTab(requested: string | null, tabs: { id: ProfileTab }[]):
   const wanted = requested && (RENAMED[requested] ?? requested);
   return tabs.find((t) => t.id === wanted)?.id ?? tabs[0].id;
 }
+
+export type SettingsSection = "details" | "password" | "closure";
+
+export const SETTINGS_SECTIONS: { id: SettingsSection; label: string }[] = [
+  { id: "details", label: "Your details" },
+  { id: "password", label: "Reset password" },
+  { id: "closure", label: "Account closure" },
+];
+
+/** Which part of Settings to show; old links to the password tab open the password part. */
+export function settingsSection(requestedTab: string | null, requested: string | null): SettingsSection {
+  return SETTINGS_SECTIONS.find((s) => s.id === requested)?.id ?? (requestedTab === "password" ? "password" : "details");
+}

@@ -38,6 +38,12 @@ public static class TradingEndpoints
                     .OrderByDescending(i => i.CreatedAtUtc).Take(100)
                     .Select(i => new { symbol = i.Symbol, amountAud = i.AmountAud, createdAtUtc = i.CreatedAtUtc })
                     .ToListAsync(ct)));
+        // Today's rate, so pages can show US dollar holdings in Australian dollars. Display only.
+        app.MapGet("/api/v1/trading/fx/aud", async (Infrastructure.Fx.IFxRateProvider fx, CancellationToken ct) =>
+        {
+            try { return Results.Ok(new { audToUsd = (await fx.ToUsdAsync(1m, "AUD", ct)).Rate }); }
+            catch (Infrastructure.Fx.FxUnavailableException) { return Results.StatusCode(503); }
+        }).RequireAuthorization();
         app.MapGet("/api/v1/trading/diagnose", Diagnose)
             .RequireAuthorization("Applicant")
             .WithSummary("Development only: runs the ViewTrade sign-in chain stage by stage and reports where it stops (no tokens)");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activeTab, profileTabs } from "../lib/profileTabs.ts";
+import { activeTab, profileTabs, settingsSection } from "../lib/profileTabs.ts";
 
 test("portfolio comes first and settings last", () => {
   const tabs = profileTabs("parent", true);
@@ -19,4 +19,10 @@ test("a child login only sees its portfolio and gifts", () => {
   const tabs = profileTabs("child", false);
   assert.deepEqual(tabs.map((t) => t.id), ["portfolio", "gifts"]);
   assert.equal(activeTab("settings", tabs), "portfolio");
+});
+
+test("settings opens one part at a time", () => {
+  assert.equal(settingsSection("settings", null), "details");
+  assert.equal(settingsSection("settings", "closure"), "closure");
+  assert.equal(settingsSection("password", null), "password");
 });

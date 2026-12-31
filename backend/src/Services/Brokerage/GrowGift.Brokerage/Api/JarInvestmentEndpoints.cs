@@ -61,7 +61,8 @@ public static class JarInvestmentEndpoints
         // Which account pays is settled before any jar is touched.
         (long UmaUserId, string AccountRef)? childAccount = null;
         var parentAccount = user.FindFirstValue("viewtrade_account");
-        if (children.Enabled)
+        // The account holder's own jars always use their own account.
+        if (children.Enabled && body.ChildId != userId)
         {
             childAccount = ChildAccountRules.BuyingAccount(await db.OnboardingApplications.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.UserId == body.ChildId && a.CustodianUserId == userId, ct));

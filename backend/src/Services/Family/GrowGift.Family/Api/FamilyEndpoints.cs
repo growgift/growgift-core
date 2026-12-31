@@ -283,6 +283,9 @@ public static class FamilyEndpoints
 
             db.Tasks.RemoveRange(await db.Tasks.Where(t => t.ChildId == childId).ToListAsync(ct));
             db.Wallets.RemoveRange(wallets);
+            await db.JarChoices.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct);
+            await db.JarGoals.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct);
+            await db.JarGoalPhotos.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct);
             db.Children.Remove(child);
             db.ProfilePhotos.RemoveRange(await db.ProfilePhotos.Where(p => p.PersonId == childId).ToListAsync(ct));
             await db.SaveChangesAsync(ct);
@@ -393,7 +396,7 @@ public static class FamilyEndpoints
                         hasPhoto = withPhoto.Contains(t.Id),
                         sentBack = t.SentBackAtUtc != null,
                         dueDate = t.DueDate,
-                        repeats = t.Recurrence != TaskRecurrence.OneTime,
+                        repeats = t.Recurrence != TaskRecurrence.OneTime, recurrence = t.Recurrence.ToString(),
                         upcoming = t.IsUpcoming(ChoreTask.Today())
                     })
                 };
@@ -458,7 +461,7 @@ public static class FamilyEndpoints
                 owned = owned.Items,
                 ownedComplete = owned.Complete,
                 // A repeating chore whose day hasn't come is listed too, marked so it can't be done yet.
-                pendingTasks = tasks.OrderBy(t => t.DueDate).Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null, dueDate = t.DueDate, repeats = t.Recurrence != TaskRecurrence.OneTime, upcoming = t.IsUpcoming(ChoreTask.Today()) }),
+                pendingTasks = tasks.OrderBy(t => t.DueDate).Select(t => new { id = t.Id, title = t.Title, reward = t.Reward.Amount, state = t.State.ToString(), hasPhoto = withPhoto.Contains(t.Id), sentBack = t.SentBackAtUtc != null, dueDate = t.DueDate, repeats = t.Recurrence != TaskRecurrence.OneTime, recurrence = t.Recurrence.ToString(), upcoming = t.IsUpcoming(ChoreTask.Today()) }),
                 giftedShares = owned.Gifts.Select(g => new { g.Symbol, g.Amount, g.Currency, g.RedeemedAtUtc })
             });
         }).RequireAuthorization("ChildReadOnly");

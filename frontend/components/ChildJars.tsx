@@ -6,7 +6,10 @@ import { api, ApiError, type JarKind, type JarOptions } from "@/lib/api";
 import { INVESTMENT_STATE, investBlocker, JARS, jarTotal } from "@/lib/jars";
 import { Modal } from "@/components/FamilyModals";
 
-type Child = Awaited<ReturnType<typeof api.listChildren>>[number];
+type Child = Pick<Awaited<ReturnType<typeof api.listChildren>>[number], "id" | "name" | "jars" | "jarChoices" | "investments"> & {
+  /** True for the account holder's own jars. */
+  self?: boolean;
+};
 
 /** A child's three jars on the parent's page: balances, what each buys, and turning the money into real shares. */
 export function ChildJars({ child, onChanged, hideBalances = false }: { child: Child; onChanged: () => Promise<void>; hideBalances?: boolean }) {
@@ -102,7 +105,7 @@ function ChooseModal({ child, onClose, onDone }: ModalProps) {
   }
 
   return (
-    <Modal title={`What ${child.name}'s jars buy`} onClose={onClose}>
+    <Modal title={child.self ? "What your jars buy" : `What ${child.name}'s jars buy`} onClose={onClose}>
       <div className="space-y-4">
         {!options && !error && <p className="text-sm text-ink/60">Loading…</p>}
         {options &&
@@ -177,7 +180,7 @@ function BuyModal({ child, onClose, onDone }: ModalProps) {
   }
 
   return (
-    <Modal title={results ? "Your order" : `Invest for ${child.name}?`} onClose={onClose}>
+    <Modal title={results ? "Your order" : child.self ? "Invest your jars?" : `Invest for ${child.name}?`} onClose={onClose}>
       <div className="space-y-4">
         <ul className="space-y-1 text-sm">
           {results

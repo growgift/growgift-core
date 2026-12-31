@@ -50,6 +50,12 @@ public static class JarEndpoints
             return result;
         });
 
+    /// <summary>The account holder's own jars are opened the first time they set something up.</summary>
+    internal static async Task EnsureOwnWallet(FamilyDbContext db, Guid userId, CancellationToken ct)
+    {
+        if (!await db.Wallets.AnyAsync(w => w.ChildId == userId, ct)) db.Wallets.Add(ChildWallet.Open(userId));
+    }
+
     public static void Map(WebApplication app)
     {
         var v1 = app.MapGroup("/api/v1");
@@ -64,7 +70,8 @@ public static class JarEndpoints
             ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
         {
             var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            if (!await db.Children.AnyAsync(c => c.Id == childId && c.ParentUserId == callerId, ct))
+            // A parent's own jars are keyed by their user id; a child's by the child's.
+            if (childId != callerId && !await db.Children.AnyAsync(c => c.Id == childId && c.ParentUserId == callerId, ct))
                 return Problem(404, "child.not_found", "That child isn't in your family.");
             if (JarCatalog.Find(body.Jar, body.Symbol) is not { } option)
                 return Problem(400, "jar.unknown_choice", "Pick one of the listed options for that jar.");
@@ -72,8 +79,25 @@ public static class JarEndpoints
             var choice = await db.JarChoices.FirstOrDefaultAsync(c => c.ChildId == childId && c.Jar == body.Jar, ct);
             if (choice is null) db.JarChoices.Add(JarChoice.Create(childId, body.Jar, option.Symbol));
             else choice.Change(option.Symbol);
+            if (childId == callerId) await EnsureOwnWallet(db, callerId, ct);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
+        }).RequireAuthorization("Parent");
+
+        // The account holder's own automatic investing: the same three jars the children have.
+        v1.MapGet("/me/jars", async (ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
+        {
+            var callerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var wallet = await db.Wallets.Include("_ledger").FirstOrDefaultAsync(w => w.ChildId == callerId, ct)
+                         ?? ChildWallet.Open(callerId);
+            return Results.Ok(new
+            {
+                id = callerId,
+                jars = Jars(wallet),
+                jarChoices = Choices(await db.JarChoices.AsNoTracking().Where(c => c.ChildId == callerId).ToListAsync(ct)),
+                goals = GoalEndpoints.Goals(await db.JarGoals.AsNoTracking().Where(g => g.ChildId == callerId).ToListAsync(ct)),
+                investments = History(await db.JarInvestments.AsNoTracking().Where(i => i.ChildId == callerId).ToListAsync(ct))
+            });
         }).RequireAuthorization("Parent");
 
         // Service-to-service (the Gateway refuses /internal/). Takes the money out of the jars for one batch of orders.
@@ -81,7 +105,8 @@ public static class JarEndpoints
             [FromBody] ReserveRequest body, FamilyDbContext db, CancellationToken ct) =>
         {
             var child = await db.Children.AsNoTracking().FirstOrDefaultAsync(c => c.Id == childId && c.ParentUserId == userId, ct);
-            if (child is null) return Problem(404, "child.not_found", "That child isn't in your family.");
+            if (child is null && childId != userId) return Problem(404, "child.not_found", "That child isn't in your family.");
+            var name = child?.DisplayName ?? "you";
 
             return await OneAtATime(db, childId, async () =>
             {
@@ -90,9 +115,10 @@ public static class JarEndpoints
                 if (earlier.Count > 0)
                     return earlier.Any(i => i.ChildId != childId)
                         ? Problem(409, "jar.batch_reused", "Please try that again.")
-                        : Results.Ok(new { replay = true, childName = child.DisplayName, items = earlier.Select(Line) });
+                        : Results.Ok(new { replay = true, childName = name, items = earlier.Select(Line) });
 
-                var wallet = await db.Wallets.Include("_ledger").FirstAsync(w => w.ChildId == childId, ct);
+                var wallet = await db.Wallets.Include("_ledger").FirstOrDefaultAsync(w => w.ChildId == childId, ct)
+                             ?? ChildWallet.Open(childId);
                 var choices = await db.JarChoices.AsNoTracking().Where(c => c.ChildId == childId).ToListAsync(ct);
                 var plan = JarInvesting.Plan(wallet, choices);
                 if (plan.IsFailure) return Problem(422, plan.Error.Code, plan.Error.Message);
@@ -106,7 +132,7 @@ public static class JarEndpoints
                     rows.Add(row);
                 }
                 await db.SaveChangesAsync(ct);
-                return Results.Ok(new { replay = false, childName = child.DisplayName, items = rows.Select(Line) });
+                return Results.Ok(new { replay = false, childName = name, items = rows.Select(Line) });
             }, ct);
         });
 

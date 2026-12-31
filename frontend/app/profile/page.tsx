@@ -11,8 +11,9 @@ import { SubscriptionCard } from "@/components/SubscriptionCard";
 import { useRequireAuth } from "@/lib/auth";
 import { PortfolioView } from "@/components/PortfolioView";
 import { AccountDetails } from "@/components/AccountDetails";
+import { LoadingMark } from "@/components/LoadingMark";
 import { AccountClosure, ChildrenPortfolios, Documents } from "@/components/AccountExtras";
-import { activeTab, profileTabs } from "@/lib/profileTabs";
+import { activeTab, profileTabs, settingsSection, SETTINGS_SECTIONS } from "@/lib/profileTabs";
 import { SellDialog } from "@/components/SellDialog";
 import { sellUnavailableReason } from "@/lib/trading";
 import { parseSession } from "@/lib/auth";
@@ -48,7 +49,9 @@ export default function ProfilePage() {
 function Profile() {
   const session = useRequireAuth();
   const router = useRouter();
-  const requestedTab = useSearchParams().get("tab");
+  const params = useSearchParams();
+  const requestedTab = params.get("tab");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // The family tree has its own page again; follow links made while it was a tab here.
   useEffect(() => {
@@ -177,6 +180,9 @@ function Profile() {
 
   const tabs = profileTabs(session.role, subscription?.required === true);
   const tab = activeTab(requestedTab, tabs);
+  const section = settingsSection(requestedTab, params.get("section"));
+  // The dropdown stays open while one of its parts is showing.
+  const showSections = settingsOpen || tab === "settings";
   const itemCls = "block whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition";
 
   return (
@@ -184,17 +190,46 @@ function Profile() {
       {sellTarget && <SellDialog holding={sellTarget} onClose={() => setSellTarget(null)} onChanged={refreshAfterSell} />}
 
       <nav aria-label="My account" className="mb-8 flex gap-2 overflow-x-auto md:mb-0 md:flex-col md:self-start md:sticky md:top-6">
-        {tabs.map((t) => (
-          <Link
-            key={t.id}
-            href={`/profile?tab=${t.id}`}
-            scroll={false}
-            aria-current={t.id === tab ? "page" : undefined}
-            className={`${itemCls} ${t.id === tab ? "bg-ink text-canvas" : "hover:bg-sand-soft"}`}
-          >
-            {t.label}
-          </Link>
-        ))}
+        {tabs.map((t) =>
+          t.id === "settings" ? (
+            <div key={t.id} className="shrink-0">
+              <button
+                type="button"
+                aria-expanded={showSections}
+                onClick={() => (tab === "settings" ? undefined : setSettingsOpen(!settingsOpen))}
+                className={`${itemCls} flex w-full items-center justify-between gap-2 text-left ${t.id === tab ? "bg-ink text-canvas" : "hover:bg-sand-soft"}`}
+              >
+                {t.label} <span aria-hidden="true">{showSections ? "▴" : "▾"}</span>
+              </button>
+              {showSections && (
+                <div className="mt-1 flex gap-1 md:ml-3 md:flex-col md:border-l md:border-ink/15 md:pl-2">
+                  {SETTINGS_SECTIONS.map((s) => (
+                    <Link
+                      key={s.id}
+                      href={`/profile?tab=settings&section=${s.id}`}
+                      scroll={false}
+                      aria-current={tab === "settings" && section === s.id ? "page" : undefined}
+                      className={`${itemCls} ${tab === "settings" && section === s.id ? "bg-sand" : "hover:bg-sand-soft"}`}
+                    >
+                      {s.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              key={t.id}
+              href={`/profile?tab=${t.id}`}
+              scroll={false}
+              onClick={() => setSettingsOpen(false)}
+              aria-current={t.id === tab ? "page" : undefined}
+              className={`${itemCls} ${t.id === tab ? "bg-ink text-canvas" : "hover:bg-sand-soft"}`}
+            >
+              {t.label}
+            </Link>
+          ),
+        )}
         <button
           onClick={() => {
             api.logout();
@@ -207,13 +242,8 @@ function Profile() {
       </nav>
 
       <div className="min-w-0 space-y-12">
-        {tab === "settings" && (
-          <>
-            <AccountDetails view="profile" />
-            <AccountDetails view="password" />
-            <AccountClosure />
-          </>
-        )}
+        {tab === "settings" &&
+          (section === "closure" ? <AccountClosure /> : <AccountDetails view={section === "password" ? "password" : "profile"} />)}
 
         {tab === "documents" && <Documents />}
 
@@ -247,7 +277,9 @@ function Profile() {
               {portfolioError ? (
                 <ErrorNote>{portfolioError}</ErrorNote>
               ) : portfolio === null ? (
-                <p className="text-sm text-ink/50">Loading…</p>
+                <div className="rounded-2xl border border-ink/15 bg-white">
+                  <LoadingMark messages={["Fetching your portfolio…", "Checking the latest values with our broker…", "Nearly there. Thanks for waiting."]} />
+                </div>
               ) : linkNote ? (
                 <p className="text-sm text-ink/70">
                   {linkNote.text}

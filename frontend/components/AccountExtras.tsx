@@ -47,7 +47,7 @@ export function ChildrenPortfolios() {
               </ul>
             )}
             <Link href={`/family/${c.id}`} className="mt-3 inline-block text-sm font-bold text-bronze hover:underline">
-              Open {c.name}&apos;s pages
+              Open {c.name}&apos;s Profile
             </Link>
           </div>
         ))}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BuyDialog } from "@/components/BuyDialog";
+import { LoadingMark } from "@/components/LoadingMark";
 import { SellDialog } from "@/components/SellDialog";
 import { api } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
@@ -16,6 +17,7 @@ import { formatQty, ineligibleMessage, isValidSymbol, normaliseSymbol } from "@/
 const field = "rounded-xl border-[1.5px] border-ink/20 bg-white px-3 py-2 text-sm focus:border-brand outline-none";
 const buyButton = "rounded-full bg-brand text-white px-5 py-2 text-sm font-semibold hover:bg-brand-deep transition-colors disabled:opacity-40";
 const sellButton = "rounded-full border-[1.5px] border-ink px-5 py-2 text-sm font-semibold hover:bg-sand-soft transition-colors disabled:opacity-40";
+const LOADING = ["Fetching your shares…", "Checking their latest value with our broker…", "Nearly there. Thanks for waiting."];
 
 type Target = { side: "BUY" | "SELL"; symbol: string; name: string; holding: Holding | null };
 
@@ -27,7 +29,6 @@ export default function TradePage() {
   const [holdingsFailed, setHoldingsFailed] = useState(false);
   const [feed, setFeed] = useState<PriceFeed>(NO_PRICES);
   const [q, setQ] = useState<ScreenerQuery>({ text: "", category: "All", kind: "All", sort: "name" });
-  const [ownedOnly, setOwnedOnly] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
 
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
@@ -37,6 +38,12 @@ export default function TradePage() {
 
   function loadForFamily() {
     api.familyInvestments().then(setForFamily).catch(() => {});
+  }
+
+  function retryHoldings() {
+    setHoldings(null);
+    setHoldingsFailed(false);
+    loadHoldings();
   }
 
   function loadHoldings() {
@@ -76,10 +83,10 @@ export default function TradePage() {
   const canTrade = status?.canTrade === true;
   const blocked = status && !status.canTrade ? ineligibleMessage(status.reason) : null;
   const all = tradeRows(catalogue, holdings ?? []);
-  // filterRows sorts; put owned shares back on top afterwards.
-  const shown = (filterRows(all, q) as TradeRow<Holding>[])
-    .filter((r) => !ownedOnly || r.holding)
-    .sort((a, b) => Number(!a.holding) - Number(!b.holding));
+  // What is already held has its own section; the search and filters cover everything else.
+  const owned = all.filter((r) => r.holding).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = filterRows(all.filter((r) => !r.holding), q) as TradeRow<Holding>[];
+  const matchesOwned = q.text.trim() ? (filterRows(owned, q) as TradeRow<Holding>[]) : [];
   const typed = normaliseSymbol(q.text);
   const unlisted = isValidSymbol(typed) && !all.some((r) => r.symbol === typed);
 
@@ -93,6 +100,79 @@ export default function TradePage() {
         ≈ {formatPrice(estimate)}
         {feed.sample && <span className="ml-1 rounded bg-sand px-1 text-[10px] font-sans uppercase text-ink/60">sample</span>}
       </>
+    );
+  }
+
+  // The held shares carry a "You hold" column; the rest don't need one.
+  function table(rows: TradeRow<Holding>[], empty = "") {
+    const held = rows.length > 0 && rows.every((r) => r.holding);
+    return (
+      <div className="overflow-x-auto rounded-2xl border border-ink/15 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-sand text-xs uppercase tracking-wider text-ink/70">
+            <tr>
+              <th className="px-4 py-2">Ticker</th>
+              <th className="px-4 py-2">Name</th>
+              <th className="px-4 py-2 hidden md:table-cell">Category</th>
+              <th className="px-4 py-2 text-right">{held ? "Price" : "Est. price"}</th>
+              {held && <th className="px-4 py-2 text-right">You hold</th>}
+              <th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.symbol} className={`border-t border-ink/10`}>
+                <td className="px-4 py-2 font-mono font-semibold">{r.symbol}</td>
+                <td className="px-4 py-2">
+                  <p className="font-semibold">{r.name}</p>
+                  <p className="text-xs text-ink/60">{r.hook}</p>
+                </td>
+                <td className="px-4 py-2 hidden md:table-cell text-ink/70">{r.category}</td>
+                <td className="px-4 py-2 text-right font-mono whitespace-nowrap">{price(r)}</td>
+                {held && (
+                  <td className="px-4 py-2 text-right whitespace-nowrap">
+                    <p className="font-mono font-semibold">{formatQty(r.holding!.quantity)}</p>
+                    {r.holding!.marketValue !== null && (
+                      <p className="text-xs text-ink/60">{formatMoney(r.holding!.marketValue, r.holding!.currency ?? "USD")}</p>
+                    )}
+                  </td>
+                )}
+                <td className="px-4 py-2">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={!canTrade}
+                      onClick={() => setTarget({ side: "BUY", symbol: r.symbol, name: r.name, holding: r.holding })}
+                      className={buyButton}
+                      aria-label={`Invest in ${r.name}`}
+                    >
+                      Invest
+                    </button>
+                    {r.holding && (
+                      <button
+                        type="button"
+                        disabled={!canTrade}
+                        onClick={() => setTarget({ side: "SELL", symbol: r.symbol, name: r.name, holding: r.holding })}
+                        className={sellButton}
+                        aria-label={`Sell ${r.name}`}
+                      >
+                        Sell
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-ink/60">
+                  {empty}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     );
   }
 
@@ -114,12 +194,25 @@ export default function TradePage() {
         </div>
       )}
 
-      {holdingsFailed && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 error-in rounded-2xl border-[1.5px] border-red-700/60 border-l-[6px] border-l-red-700 bg-red-50 p-4 text-sm font-bold text-red-800">
-          <p>We couldn&apos;t load your holdings, so what you own isn&apos;t shown below.</p>
-          <button type="button" onClick={loadHoldings} className={sellButton}>Try again</button>
-        </div>
-      )}
+      <section aria-labelledby="your-shares" className="space-y-3">
+        <h2 id="your-shares" className="font-display text-3xl font-semibold">Your shares</h2>
+        {holdings === null ? (
+          <div className="rounded-2xl border border-ink/15 bg-white">
+            <LoadingMark messages={LOADING} />
+          </div>
+        ) : holdingsFailed ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 error-in rounded-2xl border-[1.5px] border-red-700/60 border-l-[6px] border-l-red-700 bg-red-50 p-4 text-sm font-bold text-red-800">
+            <p>We couldn&apos;t load your shares just now.</p>
+            <button type="button" onClick={retryHoldings} className={sellButton}>Try again</button>
+          </div>
+        ) : owned.length === 0 ? (
+          <p className="rounded-2xl border border-ink/15 bg-white p-5 text-sm text-ink/70">You don&apos;t hold any shares yet. Find one below.</p>
+        ) : (
+          table(owned)
+        )}
+      </section>
+
+      <h2 className="font-display text-3xl font-semibold pt-4">Find more to invest in</h2>
 
       <div className="grid gap-3 rounded-2xl bg-sand p-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
         <input
@@ -147,81 +240,13 @@ export default function TradePage() {
         </select>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={ownedOnly} onChange={(e) => setOwnedOnly(e.target.checked)} />
-        Only show shares I own
-      </label>
+      {matchesOwned.length > 0 && (
+        <p className="text-sm">
+          You already hold {matchesOwned.map((r) => r.symbol).join(", ")}. See <a href="#your-shares" className="font-bold text-bronze hover:underline">Your shares</a> above.
+        </p>
+      )}
 
-      <div className="overflow-x-auto rounded-2xl border border-ink/15 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-sand text-xs uppercase tracking-wider text-ink/70">
-            <tr>
-              <th className="px-4 py-2">Ticker</th>
-              <th className="px-4 py-2">Name</th>
-              <th className="px-4 py-2 hidden md:table-cell">Category</th>
-              <th className="px-4 py-2 text-right">Est. price</th>
-              <th className="px-4 py-2 text-right">You hold</th>
-              <th className="px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={r.symbol} className={`border-t border-ink/10 ${r.holding ? "bg-sand-soft" : ""}`}>
-                <td className="px-4 py-2 font-mono font-semibold">{r.symbol}</td>
-                <td className="px-4 py-2">
-                  <p className="font-semibold">{r.name}</p>
-                  <p className="text-xs text-ink/60">{r.hook}</p>
-                </td>
-                <td className="px-4 py-2 hidden md:table-cell text-ink/70">{r.category}</td>
-                <td className="px-4 py-2 text-right font-mono whitespace-nowrap">{price(r)}</td>
-                <td className="px-4 py-2 text-right whitespace-nowrap">
-                  {r.holding ? (
-                    <>
-                      <p className="font-mono font-semibold">{formatQty(r.holding.quantity)}</p>
-                      {r.holding.marketValue !== null && (
-                        <p className="text-xs text-ink/60">{formatMoney(r.holding.marketValue, r.holding.currency ?? "USD")}</p>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-ink/40">{holdings === null ? "…" : "—"}</span>
-                  )}
-                </td>
-                <td className="px-4 py-2">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      disabled={!canTrade}
-                      onClick={() => setTarget({ side: "BUY", symbol: r.symbol, name: r.name, holding: r.holding })}
-                      className={buyButton}
-                      aria-label={`Invest in ${r.name}`}
-                    >
-                      Invest
-                    </button>
-                    {r.holding && (
-                      <button
-                        type="button"
-                        disabled={!canTrade}
-                        onClick={() => setTarget({ side: "SELL", symbol: r.symbol, name: r.name, holding: r.holding })}
-                        className={sellButton}
-                        aria-label={`Sell ${r.name}`}
-                      >
-                        Sell
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-ink/60">
-                  {ownedOnly && !q.text ? "You don't hold any shares yet." : "Nothing matches. Try a different search or clear the filters."}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {table(shown, matchesOwned.length > 0 ? "Nothing else matches." : "Nothing matches. Try a different search or clear the filters.")}
 
       {unlisted && canTrade && (
         <button type="button" onClick={() => setTarget({ side: "BUY", symbol: typed, name: "Not in our list", holding: null })} className={sellButton}>

@@ -119,7 +119,7 @@ if (app.Environment.IsDevelopment())
         );
         CREATE INDEX IF NOT EXISTS ix_profile_photos_family ON family.profile_photos ("FamilyId");
         CREATE TABLE IF NOT EXISTS family.jar_choices (
-            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "ChildId" uuid NOT NULL,
             "Jar" character varying(16) NOT NULL,
             "Symbol" character varying(12) NOT NULL,
             PRIMARY KEY ("ChildId", "Jar")
@@ -138,7 +138,7 @@ if (app.Environment.IsDevelopment())
         CREATE INDEX IF NOT EXISTS ix_jar_investments_batch ON family.jar_investments ("BatchId");
         CREATE INDEX IF NOT EXISTS ix_jar_investments_child ON family.jar_investments ("ChildId");
         CREATE TABLE IF NOT EXISTS family.jar_goals (
-            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "ChildId" uuid NOT NULL,
             "Jar" character varying(16) NOT NULL,
             "Name" character varying(60),
             "TargetAud" numeric(18,2),
@@ -148,7 +148,7 @@ if (app.Environment.IsDevelopment())
             PRIMARY KEY ("ChildId", "Jar")
         );
         CREATE TABLE IF NOT EXISTS family.jar_goal_photos (
-            "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+            "ChildId" uuid NOT NULL,
             "Jar" character varying(16) NOT NULL,
             "Data" bytea NOT NULL,
             PRIMARY KEY ("ChildId", "Jar")
@@ -159,6 +159,12 @@ if (app.Environment.IsDevelopment())
             "CompletedAtUtc" timestamp with time zone NOT NULL,
             PRIMARY KEY ("ChildId", "LessonId")
         );
+        DO $$ DECLARE r record; BEGIN
+            FOR r IN SELECT conrelid::regclass AS t, conname FROM pg_constraint
+                     WHERE contype = 'f' AND confrelid = 'family.children'::regclass
+                       AND conrelid IN ('family.jar_choices'::regclass, 'family.jar_goals'::regclass, 'family.jar_goal_photos'::regclass)
+            LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.t, r.conname); END LOOP;
+        END $$;
         -- The jars used to be named after lock periods. Money already in them carries over.
         UPDATE family.jar_entries SET "Jar" = 'Shares' WHERE "Jar" = 'ShortTerm';
         UPDATE family.jar_entries SET "Jar" = 'Indices' WHERE "Jar" = 'MediumTerm';

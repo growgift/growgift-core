@@ -129,3 +129,11 @@ body {
   80% { transform: translateX(2px); }
   100% { transform: translateX(0); }
 }
+
+/* The loading mark: bars grow one after another and the arrow draws itself. Still for people who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .grow-bar { transform-box: fill-box; transform-origin: bottom; animation: grow-bar 1.4s ease-in-out infinite; }
+  .grow-arrow { stroke-dasharray: 1; animation: grow-arrow 1.4s ease-in-out infinite; }
+}
+@keyframes grow-bar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@keyframes grow-arrow { 0% { stroke-dashoffset: 1; } 60%, 100% { stroke-dashoffset: 0; } }

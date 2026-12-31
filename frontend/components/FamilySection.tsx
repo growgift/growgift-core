@@ -4,41 +4,37 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
-import { useFamily, type ChildRow } from "@/lib/useFamily";
-import { ageOf, aud, ownedTotal } from "@/lib/family";
+import { useFamily } from "@/lib/useFamily";
+import { ageOf, aud, familyValue, ownedTotal, shortDate } from "@/lib/family";
 import { jarTotal } from "@/lib/jars";
 import { ErrorNote } from "@/components/ErrorNote";
-import { Modal, AddChildModal } from "@/components/FamilyModals";
-import { AddPartnerModal, AddTaskModal, CancelChoreModal, RemoveModal, type ChoreToCancel } from "@/components/FamilyDialogs";
-import { ChoreRow } from "@/components/ChoreRows";
-import { FamilyActivity } from "@/components/FamilyActivity";
+import { AddChildModal } from "@/components/FamilyModals";
+import { AddPartnerModal, RemoveModal } from "@/components/FamilyDialogs";
+import { Achievements, PhotoGallery, panel, useFinishedChores } from "@/components/FamilyActivity";
+import { AutoInvest } from "@/components/AutoInvest";
+import { FamilyTreeLayout } from "@/components/FamilyTreeLayout";
 import { PersonPhoto } from "@/components/PersonPhoto";
 import { GGIcon } from "@/components/GGIcon";
 
-const card = "rounded-2xl border-[1.5px] border-ink bg-white p-5 shadow-card";
-const openButton = "inline-block rounded-full bg-brand px-5 py-2 text-sm font-bold text-white hover:bg-brand-deep";
+const card = "h-full rounded-2xl border border-sand-deep bg-white p-5 shadow-card flex flex-col gap-3";
+const primary = "block rounded-full bg-brand px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-brand-deep";
 
-/** The family at a glance: what each person holds, what needs attention, and what the children have done. */
+/** The family at a glance: the family tree with what each person holds, their tasks and what they have achieved. */
 export function FamilySection() {
   const family = useFamily();
-  const { session, isParent, children, partners, people, error, busy, load } = family;
+  const { session, isParent, children, partners, people, mine, error, busy, load } = family;
   const [adding, setAdding] = useState<"child" | "partner" | null>(null);
-  const [choreFor, setChoreFor] = useState<ChildRow | "pick" | null>(null);
-  const [cancelling, setCancelling] = useState<ChoreToCancel | null>(null);
   const [removing, setRemoving] = useState<{ kind: "partner"; id: string; name: string } | null>(null);
   const [myName, setMyName] = useState<string | null>(null);
-  const [mine, setMine] = useState<number | null>(null);
+  const [portfolio, setPortfolio] = useState<Awaited<ReturnType<typeof api.portfolio>> | null>(null);
+  const [rate, setRate] = useState<number | null>(null);
+  const finished = useFinishedChores(children ?? []);
 
   useEffect(() => {
     if (!isParent) return;
     api.me().then((m) => setMyName([m.firstName, m.familyName].filter(Boolean).join(" ") || m.email)).catch(() => {});
-    api
-      .portfolio()
-      .then((p) => {
-        const priced = p.holdings.every((h) => h.marketValue !== null);
-        if (p.hasAccount && priced) setMine(p.holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0));
-      })
-      .catch(() => {});
+    api.portfolio().then(setPortfolio).catch(() => {});
+    api.audRate().then((r) => setRate(r.audToUsd)).catch(() => {});
   }, [isParent]);
 
   if (!session) return null; // redirecting to login
@@ -86,8 +82,18 @@ export function FamilySection() {
   }
 
   const kids = children ?? [];
-  const jarSavings = kids.reduce((s, c) => s + jarTotal(c.jars), 0);
-  const investedForKids = kids.reduce((s, c) => s + ownedTotal(c.owned), 0);
+  const holdings = portfolio?.hasAccount && portfolio.holdings.every((h) => h.marketValue !== null) ? portfolio.holdings : null;
+  const marketUsd = holdings?.reduce((sum, h) => sum + (h.marketValue ?? 0), 0) ?? null;
+  const costUsd = holdings?.reduce((sum, h) => sum + h.costBasis, 0) ?? 0;
+  const growth = marketUsd !== null && costUsd > 0 ? ((marketUsd - costUsd) / costUsd) * 100 : null;
+  const ownJars = mine ? jarTotal(mine.jars) : 0;
+  const value = familyValue(
+    kids.map((c) => ({ jars: jarTotal(c.jars), owned: ownedTotal(c.owned) })),
+    ownJars,
+    marketUsd !== null && rate ? marketUsd / rate : null,
+  );
+  const active = [value.parent ?? 0, ...value.children].filter((v) => v > 0).length;
+
   const owner = people.find((p) => p.role === "owner");
   const personOf = (id: string) => people.find((p) => p.id === id);
   const open = kids.flatMap((c) => c.pendingTasks.map((t) => ({ child: c, task: t })));
@@ -95,190 +101,201 @@ export function FamilySection() {
   const rank = (t: (typeof open)[number]["task"]) => (t.upcoming ? 2 : t.state === "Submitted" ? 0 : 1);
   open.sort((a, b) => rank(a.task) - rank(b.task) || a.task.dueDate.localeCompare(b.task.dueDate));
 
-  function addChore() {
-    if (kids.length === 1) setChoreFor(kids[0]);
-    else setChoreFor("pick");
-  }
+  const ownerName = owner?.isYou ? (myName ?? "You") : "Account holder";
+  const adults = [
+    <div key="owner" className={card}>
+      <div className="flex gap-3">
+        <PersonPhoto person={owner} name={ownerName} onChanged={load} />
+        <div className="min-w-0">
+          <p className="truncate font-bold text-lg">{ownerName}</p>
+          <p className="text-sm text-ink/60">{owner?.isYou ? "You • Parent & account owner" : "Account holder"}</p>
+        </div>
+      </div>
+      {owner?.isYou && (
+        <>
+          <p className="text-3xl font-bold">{value.parent === null ? "—" : aud(value.parent)}</p>
+          <p className="text-sm text-ink/60">
+            {holdings
+              ? `Parent portfolio · ${holdings.length} ${holdings.length === 1 ? "holding" : "holdings"}${holdings.length ? ` (${holdings.slice(0, 2).map((h) => h.symbol).join(", ")}${holdings.length > 2 ? ", etc." : ""})` : ""}`
+              : "Portfolio value isn't available just now"}
+          </p>
+          <Link href="/profile?tab=portfolio" className="mt-auto block rounded-full border-[1.5px] border-sand-deep px-5 py-2.5 text-center text-sm font-bold hover:bg-sand-soft">
+            View account →
+          </Link>
+        </>
+      )}
+    </div>,
+    ...partners.map((p) => {
+      const person = personOf(p.id);
+      return (
+        <div key={p.id} className={card}>
+          <div className="flex gap-3">
+            <PersonPhoto person={person} name={p.email} onChanged={load} />
+            <div className="min-w-0">
+              <p className="truncate font-bold" title={p.email}>{p.email}</p>
+              <p className="text-sm text-ink/60">{person?.isYou ? "Partner (you)" : "Partner"}</p>
+              <button type="button" onClick={() => setRemoving({ kind: "partner", id: p.id, name: p.email })} className="text-xs font-semibold text-red-700 hover:underline">
+                Remove partner
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }),
+  ];
+
+  const branches = kids.map((c, i) => {
+    const waiting = c.pendingTasks.filter((t) => !t.upcoming && t.state === "Submitted").length;
+    return (
+      <div key={c.id} className={card}>
+        <div className="flex gap-3">
+          <PersonPhoto person={personOf(c.id)} name={c.name} onChanged={load} />
+          <div className="min-w-0">
+            <p className="truncate font-bold text-lg">{c.name}</p>
+            <p className="text-sm text-ink/60">Child • {ageOf(c.dateOfBirth)} yrs • transfers at 18</p>
+          </div>
+        </div>
+        <p className="text-3xl font-bold">{aud(value.children[i])}</p>
+        <p className="text-sm text-ink/60">
+          {c.loginCode ? `Kids' login code: ${c.loginCode} • ` : ""}Shares, Indices, ETFs
+        </p>
+        <Link href={`/family/${c.id}`} className={`${primary} mt-auto`}>
+          Open {c.name}&apos;s Profile →
+        </Link>
+        <Link href={`/family/${c.id}?tab=tasks`} className="text-center text-sm font-bold text-bronze hover:underline">
+          Assign a task to {c.name}
+          {waiting > 0 ? ` • ${waiting} to approve` : ""}
+        </Link>
+      </div>
+    );
+  });
 
   return (
-    <section className="mx-auto max-w-5xl px-5 py-12 space-y-10">
-      <div className="space-y-2">
-        <h1 className="font-display text-5xl font-semibold">Our family</h1>
-        <p className="text-ink/70">Approve chores, watch jars grow, and hand it all over — officially — at 18.</p>
-      </div>
-
-      {error && <ErrorNote>{error}</ErrorNote>}
-
-      <dl className="ticket grid gap-5 p-6 sm:grid-cols-3">
-        <div>
-          <dt className="text-sm font-bold text-ink/60">In the children&apos;s jars</dt>
-          <dd className="font-mono text-3xl font-semibold">{children ? aud(jarSavings) : "…"}</dd>
+    <section className="mx-auto max-w-6xl px-5 py-12 space-y-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-display text-5xl font-semibold">Our Family</h1>
+          <p className="text-ink/70">Track investments, celebrate chores, and grow lifelong financial habits together.</p>
         </div>
-        <div>
-          <dt className="text-sm font-bold text-ink/60">Put into shares for the children</dt>
-          <dd className="font-mono text-3xl font-semibold">{children ? aud(investedForKids) : "…"}</dd>
-        </div>
-        <div>
-          <dt className="text-sm font-bold text-ink/60">Your portfolio today</dt>
-          <dd className="font-mono text-3xl font-semibold">{mine === null ? "—" : `US$${mine.toFixed(2)}`}</dd>
-        </div>
-      </dl>
-      {kids.some((c) => !c.ownedComplete) && (
-        <p className="text-sm text-ink/70">Some purchases couldn&apos;t be loaded just now, so the share figures may be short.</p>
-      )}
-
-      <div className="space-y-3">
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <li className={card}>
-            <div className="flex gap-4">
-              <PersonPhoto person={owner} name={owner?.isYou && myName ? myName : "Account holder"} onChanged={load} />
-              <div className="min-w-0">
-                <p className="truncate font-display text-2xl">{owner?.isYou ? (myName ?? "You") : "Account holder"}</p>
-                <p className="text-sm text-ink/60">{owner?.isYou ? "You" : "Account holder"}</p>
-              </div>
-            </div>
-            {owner?.isYou && (
-              <p className="mt-4">
-                <Link href="/profile?tab=portfolio" className={openButton}>
-                  View account
-                </Link>
-              </p>
-            )}
-          </li>
-
-          {partners.map((p) => {
-            const person = personOf(p.id);
-            return (
-              <li key={p.id} className={card}>
-                <div className="flex gap-4">
-                  <PersonPhoto person={person} name={p.email} onChanged={load} />
-                  <div className="min-w-0">
-                    <p className="truncate font-bold" title={p.email}>{p.email}</p>
-                    <p className="text-sm text-ink/60">{person?.isYou ? "Partner (you)" : "Partner"}</p>
-                    <button type="button" onClick={() => setRemoving({ kind: "partner", id: p.id, name: p.email })} className="text-xs font-semibold text-red-700 hover:underline">
-                      Remove partner
-                    </button>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-
-          {kids.map((c) => {
-            const waiting = c.pendingTasks.filter((t) => !t.upcoming && t.state === "Submitted").length;
-            return (
-              <li key={c.id} className={card}>
-                <div className="flex gap-4">
-                  <PersonPhoto person={personOf(c.id)} name={c.name} onChanged={load} />
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-2xl">{c.name}</p>
-                    <p className="text-sm text-ink/60">{ageOf(c.dateOfBirth)} yrs · transfers at 18</p>
-                    {c.loginCode && (
-                      <p className="text-sm text-ink/60">
-                        Login code <span className="font-mono">{c.loginCode}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <dt className="text-ink/60">Jars</dt>
-                    <dd className="font-mono text-lg font-semibold">{aud(jarTotal(c.jars))}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink/60">Shares</dt>
-                    <dd className="font-mono text-lg font-semibold">{aud(ownedTotal(c.owned))}</dd>
-                  </div>
-                </dl>
-                <p className="mt-4 flex flex-wrap items-center gap-3">
-                  <Link href={`/family/${c.id}`} className={openButton}>
-                    Open {c.name}&apos;s pages
-                  </Link>
-                  {waiting > 0 && <span className="text-sm font-bold text-bronze">{waiting} to approve</span>}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-
-        {children === null && !error && <p className="text-ink/50">Loading your family…</p>}
-
-        {registered ? (
-          <div className="flex flex-wrap gap-3">
-            <button onClick={() => setAdding("child")} className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition">
+        {registered && (
+          <div className="flex gap-3">
+            <button onClick={() => setAdding("child")} className="rounded-full border-[1.5px] border-sand-deep px-5 py-2.5 text-sm font-bold hover:bg-sand-soft">
               + Add a child
             </button>
-            <button onClick={() => setAdding("partner")} className="rounded-full border-[1.5px] border-ink px-5 py-2.5 font-semibold hover:bg-sand-soft transition">
+            <button onClick={() => setAdding("partner")} className="rounded-full border-[1.5px] border-sand-deep px-5 py-2.5 text-sm font-bold hover:bg-sand-soft">
               + Add a partner
             </button>
-          </div>
-        ) : (
-          <div className="ticket p-5 space-y-3">
-            <p className="text-sm text-ink/70">Adding people opens once your own registration with our brokerage partner is approved.</p>
-            {register}
           </div>
         )}
       </div>
 
+      {!registered && (
+        <div className="ticket p-5 space-y-3">
+          <p className="text-sm text-ink/70">Adding people opens once your own registration with our brokerage partner is approved.</p>
+          {register}
+        </div>
+      )}
+      {error && <ErrorNote>{error}</ErrorNote>}
+
+      <div className="rounded-2xl border border-[#d8c49a] bg-gradient-to-r from-sand-soft to-sand px-6 py-5">
+        <p className="text-xs font-bold uppercase tracking-wider text-[#a5813f]">Total family value</p>
+        <p className="flex flex-wrap items-center gap-4">
+          <span className="text-4xl font-bold">{children ? aud(value.total) : "…"}</span>
+          <span className="rounded-full bg-[#dfece3] px-3 py-1 text-sm">
+            {growth === null ? "" : `${growth >= 0 ? "+" : ""}${growth.toFixed(1)}% on your shares • `}
+            {active} active {active === 1 ? "portfolio" : "portfolios"}
+          </span>
+        </p>
+        <p className="mt-1 text-xs text-ink/60">
+          Jar savings plus shares. Your shares are at today&apos;s value and exchange rate; children&apos;s shares are counted at the amount put in.
+          {value.parent === null ? " Your own shares aren't included just now." : ""}
+          {kids.some((c) => !c.ownedComplete) ? " Some purchases couldn't be loaded, so this may be short." : ""}
+        </p>
+      </div>
+
+      {children === null && !error && <p className="text-ink/50">Loading your family…</p>}
+      <FamilyTreeLayout adults={adults} branches={branches} />
+
       {registered && children?.length === 0 && (
-        <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-12 text-center space-y-3">
+        <div className="rounded-2xl border-[1.5px] border-dashed border-ink/30 p-10 text-center space-y-3">
           <GGIcon name="sprout" badge className="h-20 w-20" />
           <p className="font-display text-2xl">Plant the first branch</p>
-          <p className="text-ink/60 text-sm">Add your first child to open their three savings jars.</p>
+          <p className="text-ink/60 text-sm">Add your first child to open their three savings jars. Then you can give them tasks to earn into them.</p>
         </div>
       )}
 
       {kids.length > 0 && (
-        <>
-          <section className="space-y-3">
-            <h2 className="font-display text-3xl font-semibold">Assigned tasks</h2>
-            {open.length === 0 ? (
-              <p className="ticket p-5 text-ink/70">No open chores.</p>
-            ) : (
-              <ul className="divide-y divide-ink/10 rounded-2xl border-[1.5px] border-ink/20 bg-white px-5">
-                {open.map(({ child, task }) => (
-                  <ChoreRow
-                    key={task.id}
-                    chore={task}
-                    childName={child.name}
-                    busy={busy}
-                    onApprove={(id) => void family.settle(id, api.approveTask)}
-                    onSendBack={(id) => void family.settle(id, api.sendBackChore)}
-                    onCancel={(t, stop) => setCancelling({ id: t.id, title: t.title, repeats: t.repeats, stop })}
-                  />
+        <div className="grid gap-5 lg:grid-cols-[3fr_2fr] lg:items-start">
+          <div className="space-y-5">
+            <section className={panel}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold">Assigned tasks (to do)</h2>
+                <span className="rounded-full bg-sand px-3 py-1 text-xs font-bold">Assigned ({open.length})</span>
+              </div>
+              <div className="rounded-xl bg-sand-soft px-4 py-3 text-sm">
+                <p>
+                  <GGIcon name="chores" /> <b>How to give a task:</b> open a child&apos;s profile, choose <b>Tasks &amp; chores</b>, then
+                  <b> Assign a new task</b>. The reward goes into their jars when you approve it.
+                </p>
+                <p className="mt-2 flex flex-wrap gap-2">
+                  {kids.map((c) => (
+                    <Link key={c.id} href={`/family/${c.id}?tab=tasks`} className="rounded-full bg-brand px-4 py-1.5 text-sm font-bold text-white hover:bg-brand-deep">
+                      Assign to {c.name} →
+                    </Link>
+                  ))}
+                </p>
+              </div>
+              <ul className="space-y-2">
+                {open.slice(0, 5).map(({ child, task }) => (
+                  <li key={task.id}>
+                    <Link href={`/family/${child.id}?tab=tasks`} className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-sand-soft">
+                      <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded border-2 border-taupe" />
+                      <span className="min-w-0 text-sm">
+                        <b className="text-base">
+                          {child.name}: {task.title}
+                        </b>{" "}
+                        • {task.upcoming ? "Opens" : "Due"} {shortDate(task.dueDate)} • Reward {aud(task.reward)}
+                        {!task.upcoming && task.state === "Submitted" && <b className="text-bronze"> • Waiting for your approval</b>}
+                      </span>
+                    </Link>
+                  </li>
                 ))}
               </ul>
-            )}
-          </section>
-          <FamilyActivity kids={kids} onChanged={load} onAddChore={addChore} />
-        </>
+              {open.length === 0 && <p className="text-sm text-ink/70">No tasks assigned yet.</p>}
+              {open.length > 5 && <p className="text-sm text-ink/60">Open a child&apos;s profile to see all {open.length} tasks.</p>}
+            </section>
+            <Achievements done={finished.done} failed={finished.failed} onChanged={load} />
+          </div>
+          <PhotoGallery done={finished.done} />
+        </div>
       )}
+
+      {mine && (
+        <section className="space-y-3">
+          <h2 className="font-display text-3xl font-semibold">Automatic investing</h2>
+          <p className="text-ink/70">
+            For you: add a weekly amount to your own three jars, then invest once they hold A$50.
+          </p>
+          <AutoInvest owner={{ ...mine, name: "you", self: true }} onChanged={load} />
+          {kids.length > 0 && (
+            <p className="flex flex-wrap items-center gap-3 text-sm">
+              <b>For your children:</b>
+              {kids.map((c) => (
+                <Link key={c.id} href={`/family/${c.id}?tab=auto`} className="rounded-full border-[1.5px] border-ink px-4 py-1.5 font-bold hover:bg-sand-soft">
+                  {c.name}&apos;s automatic investing →
+                </Link>
+              ))}
+            </p>
+          )}
+        </section>
+      )}
+
+      <p className="text-xs text-ink/50">
+        Approved rewards split equally into Shares, Indices and ETFs jars. Jar money is a record of what has been earned until invested in real shares.
+      </p>
 
       {adding === "child" && <AddChildModal onClose={() => setAdding(null)} onDone={load} />}
       {adding === "partner" && <AddPartnerModal onClose={() => setAdding(null)} onDone={load} />}
-      {choreFor === "pick" && (
-        <Modal title="Who is the chore for?" onClose={() => setChoreFor(null)}>
-          <div className="flex flex-wrap gap-3">
-            {kids.map((c) => (
-              <button key={c.id} type="button" onClick={() => setChoreFor(c)} className="rounded-full border-[1.5px] border-ink px-5 py-2 font-bold hover:bg-sand-soft">
-                {c.name}
-              </button>
-            ))}
-          </div>
-        </Modal>
-      )}
-      {choreFor && choreFor !== "pick" && <AddTaskModal child={choreFor} onClose={() => setChoreFor(null)} onDone={load} />}
-      {cancelling && (
-        <CancelChoreModal
-          chore={cancelling}
-          onClose={() => setCancelling(null)}
-          onConfirm={() => {
-            const { id, stop } = cancelling;
-            setCancelling(null);
-            void family.settle(id, (taskId) => api.cancelChore(taskId, stop));
-          }}
-        />
-      )}
       {removing && <RemoveModal target={removing} onClose={() => setRemoving(null)} onDone={load} />}
     </section>
   );

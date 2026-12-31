@@ -596,7 +596,7 @@ export const api = {
         jars: JarBalances;
         jarChoices: JarChoice[];
         investments: JarInvestment[];
-        pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; upcoming: boolean }[];
+        pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; recurrence: string; upcoming: boolean }[];
       } & ChildExtras)[]
     >("/children");
   },
@@ -646,7 +646,7 @@ export const api = {
       jars: JarBalances & { currency: string };
       jarChoices: JarChoice[];
       investments: JarInvestment[];
-      pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; upcoming: boolean }[];
+      pendingTasks: { id: string; title: string; reward: number; state: string; hasPhoto?: boolean; sentBack?: boolean; dueDate: string; repeats: boolean; recurrence: string; upcoming: boolean }[];
       giftedShares: { symbol: string; amount: number; currency: string; redeemedAtUtc: string }[];
     } & ChildExtras>("/me/child-view");
   },
@@ -674,6 +674,16 @@ export const api = {
     const res = await fetch(`${base}/children/${childId}/goals/${jar}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) throw new ApiError(res.status, "photo.unavailable", "Couldn't load that picture.");
     return res.blob();
+  },
+
+  /** The account holder's own automatic investing jars. */
+  myJars() {
+    return request<{ id: string; jars: JarBalances; jarChoices: JarChoice[]; goals: JarGoal[]; investments: JarInvestment[] }>("/me/jars");
+  },
+
+  /** US dollars per Australian dollar today. */
+  audRate() {
+    return request<{ audToUsd: number }>("/trading/fx/aud");
   },
 
   markLessonDone(lessonId: string) {

@@ -1,6 +1,6 @@
 -- Jar goals, their photos, and lesson progress. The Family service also runs this at start-up.
 CREATE TABLE IF NOT EXISTS family.jar_goals (
-    "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+    "ChildId" uuid NOT NULL,
     "Jar" character varying(16) NOT NULL,
     "Name" character varying(60),
     "TargetAud" numeric(18,2),
@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS family.jar_goals (
     PRIMARY KEY ("ChildId", "Jar")
 );
 CREATE TABLE IF NOT EXISTS family.jar_goal_photos (
-    "ChildId" uuid NOT NULL REFERENCES family.children ("Id") ON DELETE CASCADE,
+    "ChildId" uuid NOT NULL,
     "Jar" character varying(16) NOT NULL,
     "Data" bytea NOT NULL,
     PRIMARY KEY ("ChildId", "Jar")

@@ -16,6 +16,7 @@ export function useFamily() {
   const [people, setPeople] = useState<FamilyPerson[]>([]);
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof api.getChildAccounts>> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mine, setMine] = useState<Awaited<ReturnType<typeof api.myJars>> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [promoted, setPromoted] = useState(false);
 
@@ -28,6 +29,7 @@ export function useFamily() {
       setPartners(family.partners);
       setError(null);
       // Extras: the family still shows if pictures or the brokerage service are unavailable.
+      api.myJars().then(setMine).catch(() => {});
       api.familyPeople().then(setPeople).catch(() => {});
       api.getChildAccounts().then(setAccounts).catch(() => setAccounts(null));
     } catch (e) {
@@ -67,5 +69,5 @@ export function useFamily() {
     setBusy(null);
   }
 
-  return { session, isParent, children, partners, people, accounts, error, busy, load, becomeParent, settle };
+  return { session, isParent, children, partners, people, mine, accounts, error, busy, load, becomeParent, settle };
 }

@@ -20,14 +20,17 @@ public static partial class GoalEndpoints
 
     private static Guid Caller(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    /// <summary>The child, if the caller is that child or in their family.</summary>
-    private static async Task<Child?> Visible(Guid childId, ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct)
+    /// <summary>
+    /// Whether these jars are the caller's business: their own, or those of a child who is the caller or in their family.
+    /// </summary>
+    private static async Task<bool> Visible(Guid childId, ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct)
     {
         var caller = Caller(user);
+        if (childId == caller) return true;
         var child = await db.Children.AsNoTracking().FirstOrDefaultAsync(c => c.Id == childId, ct);
-        if (child is null) return null;
-        if (child.ChildLoginUserId == caller || child.FamilyId == caller) return child;
-        return await db.Partners.AnyAsync(p => p.UserId == caller && p.FamilyId == child.FamilyId, ct) ? child : null;
+        if (child is null) return false;
+        if (child.ChildLoginUserId == caller || child.FamilyId == caller) return true;
+        return await db.Partners.AnyAsync(p => p.UserId == caller && p.FamilyId == child.FamilyId, ct);
     }
 
     internal static object Goals(IEnumerable<JarGoal> goals) => goals.Select(g => new
@@ -47,12 +50,13 @@ public static partial class GoalEndpoints
         v1.MapPut("/children/{childId:guid}/goals/{jar}", async (Guid childId, JarKind jar, [FromBody] GoalRequest body,
             ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
         {
-            if (!Enum.IsDefined(jar) || await Visible(childId, user, db, ct) is null)
+            if (!Enum.IsDefined(jar) || !await Visible(childId, user, db, ct))
                 return Problem(404, "child.not_found", "That child isn't in your family.");
             var goal = await db.JarGoals.FirstOrDefaultAsync(g => g.ChildId == childId && g.Jar == jar, ct);
             if (goal is null) db.JarGoals.Add(goal = JarGoal.For(childId, jar));
             var set = goal.Set(body.Name, body.TargetAud, body.WeeklyAud, ChoreTask.Today());
             if (set.IsFailure) return Problem(400, set.Error.Code, set.Error.Message);
+            if (childId == Caller(user)) await JarEndpoints.EnsureOwnWallet(db, childId, ct);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         }).RequireAuthorization("Parent");
@@ -60,7 +64,7 @@ public static partial class GoalEndpoints
         v1.MapPut("/children/{childId:guid}/goals/{jar}/photo", async (Guid childId, JarKind jar, HttpRequest request,
             ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
         {
-            if (!Enum.IsDefined(jar) || await Visible(childId, user, db, ct) is null)
+            if (!Enum.IsDefined(jar) || !await Visible(childId, user, db, ct))
                 return Problem(404, "child.not_found", "That child isn't in your family.");
             using var buffer = new MemoryStream();
             var chunk = new byte[64 * 1024];
@@ -86,7 +90,7 @@ public static partial class GoalEndpoints
         v1.MapGet("/children/{childId:guid}/goals/{jar}/photo", async (Guid childId, JarKind jar,
             ClaimsPrincipal user, FamilyDbContext db, CancellationToken ct) =>
         {
-            if (await Visible(childId, user, db, ct) is null) return Results.NotFound();
+            if (!await Visible(childId, user, db, ct)) return Results.NotFound();
             var photo = await db.JarGoalPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.ChildId == childId && p.Jar == jar, ct);
             return photo is null ? Results.NotFound() : Results.Bytes(photo.Data, "image/jpeg");
         }).RequireAuthorization("ChildReadOnly");
