@@ -38,3 +38,6 @@ secrets.json
 # local secrets for the start script
 backend/env.local.sh
 backend/dev-jwt-key.pem
+
+# Uploaded application files (ID photos, signatures): never commit
+App_Data/
