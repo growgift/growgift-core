@@ -269,7 +269,8 @@ public static class FamilyEndpoints
             if (child is null) return Results.NotFound(new { error = new { code = "child.not_found", message = "That child isn't in your family." } });
 
             var wallets = await db.Wallets.Include("_ledger").Where(w => w.ChildId == childId).ToListAsync(ct);
-            var allowed = ChildRemovalPolicy.Check(await HasSharesAsync(childId, httpFactory, ct), wallets.Any(w => w.Ledger.Count > 0),
+            var goalMoney = await db.GoalJars.AnyAsync(g => g.ChildId == childId && g.BalanceAud > 0, ct);
+            var allowed = ChildRemovalPolicy.Check(await HasSharesAsync(childId, httpFactory, ct), goalMoney || wallets.Any(w => w.Ledger.Count > 0),
                 await HasAccountApplicationAsync(childId, httpFactory, config, ct));
             if (allowed.IsFailure) return Results.Conflict(new { error = new { code = allowed.Error.Code, message = allowed.Error.Message } });
 
@@ -286,6 +287,7 @@ public static class FamilyEndpoints
             await db.JarChoices.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct);
             await db.JarGoals.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct);
             await db.JarGoalPhotos.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct);
+            await db.GoalJars.Where(x => x.ChildId == childId).ExecuteDeleteAsync(ct); // photos cascade
             db.Children.Remove(child);
             db.ProfilePhotos.RemoveRange(await db.ProfilePhotos.Where(p => p.PersonId == childId).ToListAsync(ct));
             await db.SaveChangesAsync(ct);
@@ -357,6 +359,7 @@ public static class FamilyEndpoints
             var investments = await db.JarInvestments.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
 
             var goals = await db.JarGoals.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
+            var goalJars = await db.GoalJars.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
             var lessons = await db.Lessons.AsNoTracking().Where(x => childIds.Contains(x.ChildId)).ToListAsync(ct);
             var owned = new Dictionary<Guid, (List<Ownership.Item> Items, List<Ownership.Gift> Gifts, bool Complete)>();
             foreach (var id in childIds)
@@ -379,11 +382,12 @@ public static class FamilyEndpoints
                     name = c.DisplayName,
                     dateOfBirth = c.DateOfBirth,
                     loginCode = c.LoginCode,
-                    canRemove = ChildRemovalPolicy.Check(shares[c.Id], wallet.Ledger.Count > 0, accounts[c.Id]).IsSuccess,
+                    canRemove = ChildRemovalPolicy.Check(shares[c.Id], wallet.Ledger.Count > 0 || goalJars.Any(g => g.ChildId == c.Id && g.BalanceAud > 0), accounts[c.Id]).IsSuccess,
                     jars = JarEndpoints.Jars(wallet),
                     jarChoices = JarEndpoints.Choices(choices.Where(x => x.ChildId == c.Id)),
                     investments = JarEndpoints.History(investments.Where(x => x.ChildId == c.Id)),
                     goals = GoalEndpoints.Goals(goals.Where(x => x.ChildId == c.Id)),
+                    goalJars = GoalEndpoints.GoalJars(goalJars.Where(x => x.ChildId == c.Id)),
                     lessonsDone = lessons.Where(x => x.ChildId == c.Id).Select(x => x.LessonId),
                     owned = owned[c.Id].Items,
                     ownedComplete = owned[c.Id].Complete,
@@ -457,6 +461,7 @@ public static class FamilyEndpoints
                 jarChoices = JarEndpoints.Choices(await db.JarChoices.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
                 investments = JarEndpoints.History(investments),
                 goals = GoalEndpoints.Goals(await db.JarGoals.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
+                goalJars = GoalEndpoints.GoalJars(await db.GoalJars.AsNoTracking().Where(x => x.ChildId == child.Id).ToListAsync(ct)),
                 lessonsDone = await db.Lessons.Where(x => x.ChildId == child.Id).Select(x => x.LessonId).ToListAsync(ct),
                 owned = owned.Items,
                 ownedComplete = owned.Complete,

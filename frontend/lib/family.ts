@@ -43,10 +43,3 @@ export function familyValue(kids: { jars: number; owned: number }[], ownJars: nu
   const total = cents(children.reduce((s, v) => s + v, 0) + (parent ?? ownJars));
   return { parent, children, total };
 }
-
-/** Roughly how many more chores fill a jar: each reward is split three ways. */
-export function choresToGo(remaining: number, rewards: number[]): { count: number; each: number } | null {
-  if (remaining <= 0) return null;
-  const each = rewards.length ? cents(rewards.reduce((s, r) => s + r, 0) / rewards.length) : 5;
-  return { count: Math.ceil((remaining * 3) / each - 1e-9), each };
-}

@@ -14,7 +14,7 @@ namespace GrowGift.Family.Api;
 public static class JarEndpoints
 {
     public sealed record ChoiceRequest(JarKind Jar, string? Symbol);
-    public sealed record ReserveRequest(Guid BatchId);
+    public sealed record ReserveRequest(Guid BatchId, Guid? GoalId = null);
     public sealed record OutcomeRequest(Guid Id, string State, string? OrderRef);
 
     private static IResult Problem(int status, string code, string message) =>
@@ -119,17 +119,30 @@ public static class JarEndpoints
 
                 var wallet = await db.Wallets.Include("_ledger").FirstOrDefaultAsync(w => w.ChildId == childId, ct)
                              ?? ChildWallet.Open(childId);
-                var choices = await db.JarChoices.AsNoTracking().Where(c => c.ChildId == childId).ToListAsync(ct);
-                var plan = JarInvesting.Plan(wallet, choices);
-                if (plan.IsFailure) return Problem(422, plan.Error.Code, plan.Error.Message);
-
                 var rows = new List<JarInvestment>();
-                foreach (var line in plan.Value)
+                if (body.GoalId is { } goalId)
                 {
-                    var row = JarInvestment.Start(body.BatchId, childId, line.Jar, line.Symbol, line.AmountAud);
-                    wallet.Withdraw(line.Jar, Money.Of(line.AmountAud, wallet.Currency), $"invest:{row.Id}");
+                    var goal = await db.GoalJars.FirstOrDefaultAsync(g => g.Id == goalId && g.ChildId == childId, ct);
+                    if (goal is null) return Problem(404, "goal.not_found", "That goal isn't there any more.");
+                    var planned = JarInvesting.PlanGoal(goal);
+                    if (planned.IsFailure) return Problem(422, planned.Error.Code, planned.Error.Message);
+                    var row = JarInvestment.Start(body.BatchId, childId, planned.Value.Jar, planned.Value.Symbol, planned.Value.AmountAud, goalId);
+                    goal.Take(planned.Value.AmountAud);
                     db.JarInvestments.Add(row);
                     rows.Add(row);
+                }
+                else
+                {
+                    var choices = await db.JarChoices.AsNoTracking().Where(c => c.ChildId == childId).ToListAsync(ct);
+                    var plan = JarInvesting.Plan(wallet, choices);
+                    if (plan.IsFailure) return Problem(422, plan.Error.Code, plan.Error.Message);
+                    foreach (var line in plan.Value)
+                    {
+                        var row = JarInvestment.Start(body.BatchId, childId, line.Jar, line.Symbol, line.AmountAud);
+                        wallet.Withdraw(line.Jar, Money.Of(line.AmountAud, wallet.Currency), $"invest:{row.Id}");
+                        db.JarInvestments.Add(row);
+                        rows.Add(row);
+                    }
                 }
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(new { replay = false, childName = name, items = rows.Select(Line) });
@@ -146,8 +159,11 @@ public static class JarEndpoints
                 foreach (var row in rows)
                 {
                     var outcome = outcomes.FirstOrDefault(o => o.Id == row.Id);
-                    if (outcome is not null && row.Settle(outcome.State, outcome.OrderRef))
-                        wallet.Return(row.Jar, Money.Of(row.AmountAud, wallet.Currency), $"return:{row.Id}");
+                    if (outcome is null || !row.Settle(outcome.State, outcome.OrderRef)) continue;
+                    // Back where it came from; to the jar if that goal has been deleted since.
+                    var goal = row.GoalId is { } id ? await db.GoalJars.FirstOrDefaultAsync(g => g.Id == id, ct) : null;
+                    if (goal is not null) goal.Add(row.AmountAud);
+                    else wallet.Return(row.Jar, Money.Of(row.AmountAud, wallet.Currency), $"return:{row.Id}");
                 }
                 await db.SaveChangesAsync(ct);
                 return Results.NoContent();

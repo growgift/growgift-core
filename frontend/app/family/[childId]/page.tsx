@@ -11,7 +11,8 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { AddTaskModal, CancelChoreModal, RemoveModal, type ChoreToCancel } from "@/components/FamilyDialogs";
 import { TaskBoard } from "@/components/TaskBoard";
 import { AutoInvest } from "@/components/AutoInvest";
-import { GoalCards } from "@/components/GoalCards";
+import { JarCards } from "@/components/JarCards";
+import { GoalJars } from "@/components/GoalJars";
 import { LearningPanel } from "@/components/LearningPanel";
 import { OwnershipList } from "@/components/OwnershipList";
 import { PersonPhoto } from "@/components/PersonPhoto";
@@ -140,15 +141,10 @@ function Child() {
       )}
 
       {tab === "jars" && (
-        <GoalCards
-          childId={child.id}
-          jars={child.jars}
-          choices={child.jarChoices}
-          goals={child.goals}
-          rewards={open.map((t) => t.reward)}
-          onChanged={load}
-          onInvest={() => router.push(`/family/${child.id}?tab=auto`)}
-        />
+        <div className="space-y-10">
+          <JarCards jars={child.jars} choices={child.jarChoices} weekly={child.goals} onInvest={() => router.push(`/family/${child.id}?tab=auto`)} />
+          <GoalJars childId={child.id} goals={child.goalJars} jars={child.jars} choices={child.jarChoices} onChanged={load} />
+        </div>
       )}
 
       {tab === "auto" && (

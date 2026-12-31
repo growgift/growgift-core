@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
 import { useFamily } from "@/lib/useFamily";
 import { ageOf, aud, familyValue, ownedTotal, shortDate } from "@/lib/family";
-import { jarTotal } from "@/lib/jars";
+import { jarTotal, savingsTotal } from "@/lib/jars";
 import { ErrorNote } from "@/components/ErrorNote";
 import { AddChildModal } from "@/components/FamilyModals";
 import { AddPartnerModal, RemoveModal } from "@/components/FamilyDialogs";
@@ -97,7 +97,7 @@ export function FamilySection() {
   const growth = marketUsd !== null && costUsd > 0 ? ((marketUsd - costUsd) / costUsd) * 100 : null;
   const ownJars = mine ? jarTotal(mine.jars) : 0;
   const value = familyValue(
-    kids.map((c) => ({ jars: jarTotal(c.jars), owned: ownedTotal(c.owned) })),
+    kids.map((c) => ({ jars: savingsTotal(c.jars, c.goalJars), owned: ownedTotal(c.owned) })),
     ownJars,
     marketUsd !== null && rate ? marketUsd / rate : null,
   );

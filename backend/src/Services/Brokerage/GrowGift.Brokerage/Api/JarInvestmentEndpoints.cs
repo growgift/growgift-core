@@ -16,7 +16,7 @@ namespace GrowGift.Brokerage.Api;
 /// </summary>
 public static class JarInvestmentEndpoints
 {
-    public sealed record InvestBody(Guid ChildId);
+    public sealed record InvestBody(Guid ChildId, Guid? GoalId = null);
     private sealed record Line(Guid Id, string Jar, string Symbol, decimal AmountAud, string State);
     private sealed record Reservation(bool Replay, string ChildName, List<Line> Items);
     private sealed record Outcome(Guid Id, string State, string? OrderRef);
@@ -85,7 +85,7 @@ public static class JarInvestmentEndpoints
         Reservation? reservation;
         try
         {
-            var response = await family.PostAsJsonAsync($"{path}?userId={userId}", new { batchId }, ct);
+            var response = await family.PostAsJsonAsync($"{path}?userId={userId}", new { batchId, goalId = body.GoalId }, ct);
             if (!response.IsSuccessStatusCode)
             {
                 var failure = (await response.Content.ReadFromJsonAsync<Failure>(ct))?.Error;

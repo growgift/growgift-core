@@ -6,16 +6,16 @@
 import { GGIcon } from "@/components/GGIcon";
 import { Avatar } from "@/components/Avatar";
 import { KidChores } from "@/components/KidChores";
-import { JARS, jarTotal } from "@/lib/jars";
+import { JARS, savingsTotal } from "@/lib/jars";
 import { ChoreHistory } from "@/components/ChoreHistory";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BlobImage } from "@/components/BlobImage";
+import { GoalJars } from "@/components/GoalJars";
 import { AutoInvest } from "@/components/AutoInvest";
 import { LearningPanel } from "@/components/LearningPanel";
 import { OwnershipList } from "@/components/OwnershipList";
-import { aud, goalProgress, ownedTotal, shortDate } from "@/lib/family";
+import { aud, ownedTotal, shortDate } from "@/lib/family";
 import { api, ApiError } from "@/lib/api";
 import { parseSession } from "@/lib/auth";
 
@@ -83,7 +83,7 @@ function KidView() {
     );
   }
 
-  const total = jarTotal(view.jars);
+  const total = savingsTotal(view.jars, view.goalJars);
   const gifts = view.owned.filter((i) => i.source === "gift");
   const toDo = view.pendingTasks.filter((t) => !t.upcoming && t.state !== "Submitted").length;
 
@@ -102,7 +102,7 @@ function KidView() {
           </div>
           <h1 className="font-display text-5xl font-bold">Hi {view.name}!</h1>
           <p className="text-lg text-ink/75">
-            You have {aud(total)} in your jars and {aud(ownedTotal(view.owned))} put into shares.
+            You have {aud(total)} in your jars and goals, and {aud(ownedTotal(view.owned))} put into shares.
           </p>
         </div>
 
@@ -155,37 +155,18 @@ function KidView() {
         )}
 
         {tab === "jars" && (
-          <div className="grid gap-5 sm:grid-cols-3">
-            {JARS.map((j) => {
-              const goal = view.goals.find((g) => g.jar === j.kind);
-              const progress = goalProgress(view.jars[j.key], goal?.targetAud ?? null);
-              return (
+          <div className="space-y-10">
+            <div className="grid gap-5 sm:grid-cols-3">
+              {JARS.map((j) => (
                 <div key={j.key} className={`rounded-[2rem] ${jarColour[j.key]} p-6 text-center border-4 border-white shadow-card space-y-2`}>
                   <GGIcon name={j.icon} badge className="h-20 w-20" />
                   <p className="font-display text-3xl font-bold">{j.kidLabel}</p>
                   <p className="font-mono text-3xl font-bold">${view.jars[j.key].toFixed(2)}</p>
                   <p className="text-sm font-semibold text-ink/70">{view.jarChoices.find((c) => c.jar === j.kind)?.name ?? "A grown-up will choose"}</p>
-                  {/* Only a jar with something to show for a goal gets the extra lines. */}
-                  {goal?.name && <p className="text-lg font-bold">Saving for: {goal.name}</p>}
-                  {!!goal?.photoVersion && (
-                    <BlobImage
-                      load={() => api.goalPhoto(view.id, j.kind)}
-                      cacheKey={`${j.kind}-${goal.photoVersion}`}
-                      alt={goal.name ?? "My goal"}
-                      className="h-32 w-full rounded-2xl object-cover"
-                    />
-                  )}
-                  {progress && (
-                    <>
-                      <div role="progressbar" aria-label="Goal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} className="h-3 overflow-hidden rounded-full bg-white">
-                        <div className="h-full rounded-full bg-kid-blue" style={{ width: `${progress.percent}%` }} />
-                      </div>
-                      <p className="text-sm font-bold">{progress.percent}% there!</p>
-                    </>
-                  )}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+            <GoalJars childId={view.id} goals={view.goalJars} jars={view.jars} choices={view.jarChoices} />
           </div>
         )}
 

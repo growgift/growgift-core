@@ -90,15 +90,17 @@ public sealed class JarInvestment
     public JarKind Jar { get; private set; }
     public string Symbol { get; private set; } = default!;
     public decimal AmountAud { get; private set; }
+    /// <summary>Set when the money came from a goal jar rather than one of the three.</summary>
+    public Guid? GoalId { get; private set; }
     public string State { get; private set; } = InvestmentState.Placing;
     public string? OrderRef { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    public static JarInvestment Start(Guid batchId, Guid childId, JarKind jar, string symbol, decimal amountAud) =>
+    public static JarInvestment Start(Guid batchId, Guid childId, JarKind jar, string symbol, decimal amountAud, Guid? goalId = null) =>
         new()
         {
             Id = Guid.NewGuid(), BatchId = batchId, ChildId = childId, Jar = jar, Symbol = symbol,
-            AmountAud = amountAud, CreatedAtUtc = DateTimeOffset.UtcNow
+            AmountAud = amountAud, GoalId = goalId, CreatedAtUtc = DateTimeOffset.UtcNow
         };
 
     /// <summary>Records what happened to the order, once. True when the money must go back into the jar.</summary>
@@ -120,6 +122,15 @@ public static class JarInvesting
     public const decimal MaxPerJarAud = 4_500m;
 
     public sealed record Line(JarKind Jar, string Symbol, decimal AmountAud);
+
+    /// <summary>One goal jar, bought into its own pick once it holds the minimum by itself.</summary>
+    public static Result<Line> PlanGoal(GoalJar goal)
+    {
+        var amount = decimal.Floor(goal.BalanceAud * 100m) / 100m;
+        return amount < MinTotalAud
+            ? Result.Failure<Line>(Error.Validation("jar.below_minimum", $"This goal needs A${MinTotalAud:N0} in it before real shares can be bought."))
+            : Result.Success(new Line(goal.Jar, goal.Symbol, Math.Min(amount, MaxPerJarAud)));
+    }
 
     /// <summary>Every jar with money in it, bought together into the parent's pick for it.</summary>
     public static Result<IReadOnlyList<Line>> Plan(ChildWallet wallet, IReadOnlyCollection<JarChoice> choices)

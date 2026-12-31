@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ageOf, bySymbol, choresToGo, familyValue, goalProgress, sourceLabel } from "../lib/family.ts";
+import { ageOf, bySymbol, familyValue, goalProgress, sourceLabel } from "../lib/family.ts";
 
 const item = (symbol: string, amountAud: number) => ({ symbol, amountAud, source: "gift" as const, from: null, message: null, atUtc: "2027-01-01T00:00:00Z" });
 
@@ -25,9 +25,4 @@ test("children's shares are not counted twice in the family total", () => {
   const v = familyValue([{ jars: 30, owned: 100 }], 10, 500);
   assert.deepEqual(v, { parent: 410, children: [130], total: 540 });
   assert.deepEqual(familyValue([{ jars: 30, owned: 100 }], 10, null), { parent: null, children: [130], total: 140 });
-});
-
-test("chores to go allows for the three-way split", () => {
-  assert.deepEqual(choresToGo(35, [5]), { count: 21, each: 5 });
-  assert.equal(choresToGo(0, [5]), null);
 });

@@ -18,6 +18,15 @@ type Balances = { shares: number; indices: number; etfs: number };
 
 export const jarTotal = (jars: Balances) => Math.round((jars.shares + jars.indices + jars.etfs) * 100) / 100;
 
+/** Everything saved: the three jars and each goal's own jar. */
+export const savingsTotal = (jars: Balances, goalJars: { balanceAud: number }[] = []) =>
+  Math.round((jarTotal(jars) + goalJars.reduce((sum, g) => sum + g.balanceAud, 0)) * 100) / 100;
+
+/** Why a goal can't be invested yet, or null when it can. Each goal needs the minimum by itself. */
+export function goalBlocker(balanceAud: number): string | null {
+  return balanceAud < MIN_INVEST_AUD ? `A$${(MIN_INVEST_AUD - balanceAud).toFixed(2)} more to go before you can invest it.` : null;
+}
+
 /** Why real shares can't be bought yet, or null when they can. */
 export function investBlocker(jars: Balances, choices: { jar: string }[]): string | null {
   const total = jarTotal(jars);

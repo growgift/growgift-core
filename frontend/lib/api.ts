@@ -102,7 +102,21 @@ export type PersonalDetails = Pick<Me, "firstName" | "familyName" | "phone" | "d
 
 export type OwnedItem = { symbol: string; amountAud: number; source: "gift" | "jar" | "invested"; from: string | null; message: string | null; atUtc: string };
 export type JarGoal = { jar: JarKind; name: string | null; targetAud: number | null; weeklyAud: number; nextWeeklyDate: string | null; photoVersion: number | null };
-type ChildExtras = { goals: JarGoal[]; lessonsDone: string[]; owned: OwnedItem[]; ownedComplete: boolean };
+/** A goal with its own balance, buying into one share, index or ETF. */
+export type GoalJar = {
+  id: string;
+  jar: JarKind;
+  symbol: string;
+  symbolName: string;
+  name: string;
+  targetAud: number | null;
+  weeklyAud: number;
+  nextWeeklyDate: string | null;
+  balanceAud: number;
+  photoVersion: number | null;
+};
+export type GoalJarInput = { name: string; jar: JarKind; symbol: string; targetAud: number | null; weeklyAud: number };
+type ChildExtras = { goalJars: GoalJar[]; goals: JarGoal[]; lessonsDone: string[]; owned: OwnedItem[]; ownedComplete: boolean };
 
 export type JarKind = "Shares" | "Indices" | "Etfs";
 export type JarBalances = { shares: number; indices: number; etfs: number };
@@ -671,13 +685,27 @@ export const api = {
     return request<void>(`/children/${childId}/goals/${jar}`, { method: "PUT", body: JSON.stringify(goal) });
   },
 
-  uploadGoalPhoto(childId: string, jar: JarKind, jpeg: Blob) {
-    return request<void>(`/children/${childId}/goals/${jar}/photo`, { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } });
+  /** Adds a goal, or changes one when an id is given. */
+  saveGoalJar(childId: string, goalId: string | null, goal: GoalJarInput) {
+    return request<void>(`/children/${childId}/goal-jars${goalId ? `/${goalId}` : ""}`, { method: goalId ? "PUT" : "POST", body: JSON.stringify(goal) });
   },
 
-  async goalPhoto(childId: string, jar: JarKind): Promise<Blob> {
+  deleteGoalJar(childId: string, goalId: string) {
+    return request<void>(`/children/${childId}/goal-jars/${goalId}`, { method: "DELETE" });
+  },
+
+  /** Positive moves money from the matching jar into the goal; negative moves it back. */
+  moveGoalMoney(childId: string, goalId: string, amountAud: number) {
+    return request<void>(`/children/${childId}/goal-jars/${goalId}/money`, { method: "POST", body: JSON.stringify({ amountAud }) });
+  },
+
+  uploadGoalJarPhoto(childId: string, goalId: string, jpeg: Blob) {
+    return request<void>(`/children/${childId}/goal-jars/${goalId}/photo`, { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } });
+  },
+
+  async goalJarPhoto(childId: string, goalId: string): Promise<Blob> {
     const token = getToken();
-    const res = await fetch(`${base}/children/${childId}/goals/${jar}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const res = await fetch(`${base}/children/${childId}/goal-jars/${goalId}/photo`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) throw new ApiError(res.status, "photo.unavailable", "Couldn't load that picture.");
     return res.blob();
   },
@@ -713,11 +741,11 @@ export const api = {
   },
 
   /** Orders real shares with the jar money. The same key sent twice never buys twice. */
-  investJars(childId: string, idempotencyKey: string) {
+  investJars(childId: string, idempotencyKey: string, goalId?: string) {
     return request<{ items: Omit<JarInvestment, "createdAtUtc">[] }>("/trading/jar-investments", {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify({ childId }),
+      body: JSON.stringify({ childId, goalId }),
     });
   },
 

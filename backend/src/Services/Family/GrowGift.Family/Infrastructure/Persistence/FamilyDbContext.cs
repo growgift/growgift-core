@@ -16,6 +16,8 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
     public DbSet<JarInvestment> JarInvestments => Set<JarInvestment>();
     public DbSet<JarGoal> JarGoals => Set<JarGoal>();
     public DbSet<JarGoalPhoto> JarGoalPhotos => Set<JarGoalPhoto>();
+    public DbSet<GoalJar> GoalJars => Set<GoalJar>();
+    public DbSet<GoalJarPhoto> GoalJarPhotos => Set<GoalJarPhoto>();
     public DbSet<LessonProgress> Lessons => Set<LessonProgress>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -124,6 +126,28 @@ public sealed class FamilyDbContext(DbContextOptions<FamilyDbContext> options) :
             e.HasKey(x => new { x.ChildId, x.Jar });
             e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
             e.HasOne<Child>().WithMany().HasForeignKey(x => x.ChildId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<GoalJar>(e =>
+        {
+            e.ToTable("goal_jars");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Jar).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Symbol).HasMaxLength(12);
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.TargetAud).HasPrecision(18, 2);
+            e.Property(x => x.WeeklyAud).HasPrecision(18, 2);
+            e.Property(x => x.BalanceAud).HasPrecision(18, 2);
+            e.HasIndex(x => x.ChildId);
+        });
+
+        b.Entity<GoalJarPhoto>(e =>
+        {
+            e.ToTable("goal_jar_photos");
+            e.HasKey(x => x.GoalId);
+            e.Property(x => x.GoalId).ValueGeneratedNever();
+            e.HasOne<GoalJar>().WithMany().HasForeignKey(x => x.GoalId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<LessonProgress>(e =>

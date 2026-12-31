@@ -130,7 +130,7 @@ export const LESSONS: Lesson[] = [
     summary: "Turn a wish into a plan.",
     story: ["A wish is 'I would love a bike'. A goal is 'I will save $120 for a bike'.", "Break it into steps. If a chore earns $5, how many chores do you need? Every one moves your bar along.", "Put a picture of your goal where you can see it. It helps you keep going."],
     fact: "Crossing off small steps feels good, and that makes the next step easier.",
-    tryThis: "Ask a grown-up to add a goal and a photo to one of your jars.",
+    tryThis: "Ask a grown-up to add a goal for you, with a photo of it.",
     quiz: [
       { question: "Which is a goal?", options: ["I like bikes", "I will save $120 for a bike"], answer: 1, why: "A goal has a clear target." },
       { question: "You need $20 and earn $5 a chore. How many chores?", options: ["2", "4", "20"], answer: 1, why: "Four lots of $5 make $20." },
