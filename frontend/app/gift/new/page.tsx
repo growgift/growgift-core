@@ -199,7 +199,7 @@ function GiftBuilder() {
 
       {/* ---------- Step 2b: by interest ---------- */}
       {step === 1 && mode === "interests" && (
-        <InterestsPicker feed={feed} slug={collectionSlug} onSlug={setCollectionSlug} onSelect={chooseShare} />
+        <InterestsPicker slug={collectionSlug} onSlug={setCollectionSlug} onSelect={chooseShare} />
       )}
 
       {/* ---------- Step 2c: screener ---------- */}
@@ -301,20 +301,13 @@ function PriceNote({ feed }: { feed: PriceFeed }) {
   return feed.asAt ? <span> (as at {new Date(feed.asAt).toLocaleDateString("en-AU")})</span> : null;
 }
 
-function ShareCard({ co, feed, onSelect }: { co: Company; feed: PriceFeed; onSelect: (c: Company) => void }) {
-  const price = feed.prices[co.symbol];
+function ShareCard({ co, onSelect }: { co: Company; onSelect: (c: Company) => void }) {
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-ink/15 bg-white p-4 w-full sm:w-[calc(33.333%-0.75rem)] min-w-[220px]">
       <div>
         <p className="font-mono text-xs text-bronze">{co.symbol}</p>
         <p className="font-display text-xl">{co.name}</p>
         <p className="text-[13px] text-ink/65 mt-1">{co.blurb}</p>
-        {price !== undefined && (
-          <p className="mt-2 text-sm">
-            <span className="font-mono font-semibold">≈ {formatPrice(price)}</span> per share
-            <PriceNote feed={feed} />
-          </p>
-        )}
       </div>
       <button onClick={() => onSelect(co)} className={`${btnDark} mt-3 w-full`} aria-label={`Select ${co.name} share`}>
         Select Share
@@ -323,7 +316,7 @@ function ShareCard({ co, feed, onSelect }: { co: Company; feed: PriceFeed; onSel
   );
 }
 
-function InterestsPicker({ feed, slug, onSlug, onSelect }: { feed: PriceFeed; slug: string; onSlug: (s: string) => void; onSelect: (c: Company) => void }) {
+function InterestsPicker({ slug, onSlug, onSelect }: { slug: string; onSlug: (s: string) => void; onSelect: (c: Company) => void }) {
   const active = findCollection(slug);
   return (
     <section className="space-y-5">
@@ -348,7 +341,7 @@ function InterestsPicker({ feed, slug, onSlug, onSelect }: { feed: PriceFeed; sl
       </div>
       <div className="flex flex-wrap justify-center gap-4">
         {active.companies.map((co) => (
-          <ShareCard key={co.symbol} co={co} feed={feed} onSelect={onSelect} />
+          <ShareCard key={co.symbol} co={co} onSelect={onSelect} />
         ))}
       </div>
       <p className="text-center text-xs text-ink/60">Curated for young investors. {US_ONLY_NOTE}</p>
