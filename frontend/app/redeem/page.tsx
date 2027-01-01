@@ -86,8 +86,6 @@ function RedeemForm() {
   const typed = normalize(raw);
   const code = format(typed);
   const [parentName, setParentName] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState(false);
-  useEffect(() => setSignedIn(!!parseSession()), []);
   // 12 characters, with or without the "GG" printed in front of them.
   const complete = typed.startsWith("GG") ? typed.length >= 14 : typed.length === 12;
 

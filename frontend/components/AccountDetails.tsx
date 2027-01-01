@@ -106,7 +106,7 @@ export function AccountDetails({ view }: { view: "profile" | "password" }) {
       <h2 className="font-display text-2xl font-semibold">{view === "password" ? "Reset password" : "Your details"}</h2>
       {note && <p role="status" className="rounded-xl bg-sand-soft px-4 py-3 text-sm">{note}</p>}
       {!me ? (
-        failed ? <ErrorNote>Couldn't load your details.</ErrorNote> : <p className="text-sm text-ink/50">Loading…</p>
+        failed ? <ErrorNote>Couldn&apos;t load your details.</ErrorNote> : <p className="text-sm text-ink/50">Loading…</p>
       ) : view === "profile" ? (
         <>
           <div className="ticket p-6 space-y-3">

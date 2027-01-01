@@ -744,7 +744,8 @@ function Onboarding() {
                   onChange={(e) =>
                     setAgreed((s) => {
                       const next = new Set(s);
-                      e.target.checked ? next.add(a.id) : next.delete(a.id);
+                      if (e.target.checked) next.add(a.id);
+                      else next.delete(a.id);
                       return next;
                     })
                   }
