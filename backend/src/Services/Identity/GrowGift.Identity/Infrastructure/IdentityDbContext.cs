@@ -10,6 +10,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<BillingEvent> BillingEvents => Set<BillingEvent>();
     public DbSet<ClosureRequest> ClosureRequests => Set<ClosureRequest>();
+    public DbSet<TourView> TourViews => Set<TourView>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -55,6 +56,12 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             e.HasKey(x => x.UserId);
             e.Property(x => x.UserId).ValueGeneratedNever();
             e.Property(x => x.Reason).HasMaxLength(1000);
+        });
+        b.Entity<TourView>(e =>
+        {
+            e.ToTable("tour_views");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
         });
         b.Entity<BillingEvent>(e => { e.ToTable("billing_events"); e.HasKey(x => x.EventId); });
         b.Entity<OutboxMessage>(e => { e.ToTable("outbox_messages"); e.HasKey(x => x.Id); });

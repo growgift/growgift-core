@@ -724,6 +724,14 @@ export const api = {
     return request<void>(`/me/lessons/${lessonId}`, { method: "PUT" });
   },
 
+  tourStatus() {
+    return request<{ seen: boolean }>("/auth/me/tour");
+  },
+
+  markTourSeen() {
+    return request<void>("/auth/me/tour", { method: "POST" });
+  },
+
   closureRequest() {
     return request<{ requestedAtUtc: string | null }>("/auth/me/closure-request");
   },

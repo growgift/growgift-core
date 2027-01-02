@@ -33,10 +33,11 @@ test("no Collections entry and no cart anywhere in the menu", () => {
   }
 });
 
-test("About drop-down: our story, how it works, FAQ, terms & conditions", () => {
+test("About drop-down: our story, website tour, how it works, FAQ, terms & conditions", () => {
   const about = navFor(null).menus.find((m) => m.label === "About");
   assert.deepEqual(about?.items, [
     { href: "/about", label: "Our story" },
+    { href: "/tour", label: "GrowGift Tour" },
     { href: "/how-it-works", label: "How it works" },
     { href: "/faq", label: "FAQ" },
     { href: "/terms", label: "Terms & conditions" },

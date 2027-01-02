@@ -228,6 +228,24 @@ public static class IdentityEndpoints
             return Results.NoContent();
         }).RequireAuthorization();
 
+        // The website tour opens by itself once per account, on whichever device they first sign in.
+        v1.MapGet("/me/tour", async (ClaimsPrincipal principal, IdentityDbContext db, CancellationToken ct) =>
+        {
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            return Results.Ok(new { seen = await db.TourViews.AnyAsync(t => t.UserId == userId, ct) });
+        }).RequireAuthorization();
+
+        v1.MapPost("/me/tour", async (ClaimsPrincipal principal, IdentityDbContext db, CancellationToken ct) =>
+        {
+            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (!await db.TourViews.AnyAsync(t => t.UserId == userId, ct))
+            {
+                db.TourViews.Add(TourView.For(userId));
+                await db.SaveChangesAsync(ct);
+            }
+            return Results.NoContent();
+        }).RequireAuthorization();
+
         v1.MapGet("/me", async (ClaimsPrincipal principal, IdentityDbContext db, CancellationToken ct) =>
         {
             var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);

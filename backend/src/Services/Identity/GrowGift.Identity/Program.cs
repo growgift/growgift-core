@@ -105,6 +105,10 @@ if (app.Environment.IsDevelopment())
     }
     // CreateTables never alters an existing table (see infra/sql/identity_profile_and_password_reset.sql).
     bootstrapDb.Database.ExecuteSqlRaw("""
+        CREATE TABLE IF NOT EXISTS identity.tour_views (
+            "UserId" uuid NOT NULL PRIMARY KEY,
+            "SeenAtUtc" timestamp with time zone NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS identity.closure_requests (
             "UserId" uuid NOT NULL PRIMARY KEY,
             "Reason" character varying(1000),

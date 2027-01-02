@@ -12,6 +12,9 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoalJars } from "@/components/GoalJars";
+import { Journey } from "@/components/Journey";
+import { Modal } from "@/components/FamilyModals";
+import { journeyFor } from "@/lib/journey";
 import { AutoInvest } from "@/components/AutoInvest";
 import { LearningPanel } from "@/components/LearningPanel";
 import { OwnershipList } from "@/components/OwnershipList";
@@ -46,6 +49,7 @@ function KidView() {
   const router = useRouter();
   const [view, setView] = useState<ChildView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [touring, setTouring] = useState(false);
 
   const load = useCallback(() => api.getChildView().then(setView), []);
 
@@ -105,6 +109,17 @@ function KidView() {
             You have {aud(total)} in your jars and goals, and {aud(ownedTotal(view.owned))} put into shares.
           </p>
         </div>
+
+        <div className="text-center">
+          <button type="button" onClick={() => setTouring(true)} className="text-sm font-bold text-ink/70 underline">
+            Show me around
+          </button>
+        </div>
+        {touring && (
+          <Modal title="GrowGift Tour" onClose={() => setTouring(false)}>
+            <Journey steps={journeyFor("child")} onClose={() => setTouring(false)} />
+          </Modal>
+        )}
 
         <nav aria-label="My pages" className="flex flex-wrap justify-center gap-2">
           {TABS.map(([id, label]) => (

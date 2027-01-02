@@ -29,6 +29,7 @@ export const ABOUT_MENU: NavMenu = {
   label: "About",
   items: [
     { href: "/about", label: "Our story" },
+    { href: "/tour", label: "GrowGift Tour" },
     { href: "/how-it-works", label: "How it works" },
     { href: "/faq", label: "FAQ" },
     { href: "/terms", label: "Terms & conditions" },

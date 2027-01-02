@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { Logo } from "@/components/Logo";
 import { ReadOnlyBanner } from "@/components/ReadOnlyBanner";
+import { FirstVisitTour } from "@/components/FirstVisitTour";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <AppHeader />
         <ReadOnlyBanner />
+        <FirstVisitTour />
 
         <main className="flex-1">{children}</main>
 
